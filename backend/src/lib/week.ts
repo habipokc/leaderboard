@@ -17,3 +17,11 @@ export function weekId(date: Date = new Date()): string {
 
 export const lbKey = (id: string = weekId()): string => `lb:${id}`;
 export const poolKey = (id: string = weekId()): string => `pool:${id}`;
+
+// Haftanın bitiş anı: bir sonraki Pazartesi 00:00 UTC (exclusive sınır).
+export function weekEndUtc(date: Date = new Date()): Date {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + (8 - day));
+  return d;
+}

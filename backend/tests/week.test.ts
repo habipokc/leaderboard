@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { weekId, lbKey, poolKey } from "../src/lib/week.js";
+import { weekId, lbKey, poolKey, weekEndUtc } from "../src/lib/week.js";
 
 describe("ISO week helpers", () => {
   it("computes a plain mid-year week", () => {
@@ -17,5 +17,20 @@ describe("ISO week helpers", () => {
   it("builds redis keys from a week id", () => {
     expect(lbKey("2026-W24")).toBe("lb:2026-W24");
     expect(poolKey("2026-W24")).toBe("pool:2026-W24");
+  });
+});
+
+describe("weekEndUtc", () => {
+  it("returns next Monday 00:00 UTC for a mid-week date", () => {
+    expect(weekEndUtc(new Date(Date.UTC(2026, 5, 10))).toISOString()).toBe("2026-06-15T00:00:00.000Z");
+  });
+  it("returns the following Monday when called on a Monday", () => {
+    expect(weekEndUtc(new Date(Date.UTC(2026, 5, 8))).toISOString()).toBe("2026-06-15T00:00:00.000Z");
+  });
+  it("returns next day when called on a Sunday", () => {
+    expect(weekEndUtc(new Date(Date.UTC(2026, 5, 14))).toISOString()).toBe("2026-06-15T00:00:00.000Z");
+  });
+  it("crosses the year boundary correctly", () => {
+    expect(weekEndUtc(new Date(Date.UTC(2025, 11, 29))).toISOString()).toBe("2026-01-05T00:00:00.000Z");
   });
 });
