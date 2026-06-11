@@ -1,9 +1,13 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import { ZodError } from "zod";
+import { authRoutes } from "./routes/auth.routes.js";
 import { scoreRoutes } from "./routes/score.routes.js";
 import { leaderboardRoutes } from "./routes/leaderboard.routes.js";
 import { poolRoutes } from "./routes/pool.routes.js";
-import { PlayerNotFoundError } from "./services/earn.service.js";
+import { adminRoutes } from "./routes/admin.routes.js";
+import { requireAuth, requireAdmin } from "./middleware/auth.js";
+import { PlayerNotFoundError as EarnPlayerNotFound } from "./services/earn.service.js";
+import { PlayerNotFoundError as AuthPlayerNotFound } from "./services/auth.service.js";
 
 export function createApp() {
   const app = express();
@@ -13,9 +17,12 @@ export function createApp() {
     res.json({ status: "ok" });
   });
 
-  app.use("/api/score", scoreRoutes);
-  app.use("/api/leaderboard", leaderboardRoutes);
-  app.use("/api/pool", poolRoutes);
+  app.use("/api/auth", authRoutes); // public
+
+  app.use("/api/score", requireAuth, scoreRoutes);
+  app.use("/api/leaderboard", requireAuth, leaderboardRoutes);
+  app.use("/api/pool", requireAuth, poolRoutes);
+  app.use("/api/admin", requireAdmin, adminRoutes);
 
   // Express only treats a 4-arg function as error-handling middleware; `next` must
   // stay in the signature even though it is unused.
@@ -25,7 +32,7 @@ export function createApp() {
       res.status(400).json({ error: "validation", details: err.issues });
       return;
     }
-    if (err instanceof PlayerNotFoundError) {
+    if (err instanceof EarnPlayerNotFound || err instanceof AuthPlayerNotFound) {
       res.status(404).json({ error: "player_not_found" });
       return;
     }
