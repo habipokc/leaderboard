@@ -1,7 +1,8 @@
 import { getRedis } from "../lib/redis.js";
 import { getMongo } from "../lib/mongo.js";
 import { getPrisma } from "../lib/prisma.js";
-import { lbKey, poolKey, weekId } from "../lib/week.js";
+import { lbKey, poolKey } from "../lib/week.js";
+import { getActiveWeekId } from "../lib/current-week.js";
 
 export class PlayerNotFoundError extends Error {}
 
@@ -20,7 +21,7 @@ export async function earn(playerId: string, amount: number): Promise<EarnResult
   });
   if (!player) throw new PlayerNotFoundError(playerId);
 
-  const week = weekId();
+  const week = await getActiveWeekId();
   const poolContribution = amount * 2; // %2'nin kuruş karşılığı (D13)
 
   const results = await getRedis()

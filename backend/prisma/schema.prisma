@@ -38,6 +38,7 @@ enum WeekStatus {
 model Week {
   id            String     @id // örn. "2026-W24"
   status        WeekStatus @default(active)
+  startedAt     DateTime   @default(now()) @map("started_at")
   poolTotal     BigInt     @default(0) @map("pool_total") // kuruş (D13)
   distributedAt DateTime?  @map("distributed_at")
 

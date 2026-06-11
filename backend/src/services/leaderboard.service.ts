@@ -1,7 +1,8 @@
 import { getRedis } from "../lib/redis.js";
 import { getPrisma } from "../lib/prisma.js";
-import { lbKey, weekId } from "../lib/week.js";
+import { lbKey } from "../lib/week.js";
 import { neighborWindow } from "../lib/rank-window.js";
+import { getActiveWeekId } from "../lib/current-week.js";
 
 const TOP100_CACHE_TTL_SECONDS = 3; // 2M DAU'da ZSET yükünü düşüren kısa cache (plan 4.1)
 
@@ -40,7 +41,7 @@ async function enrich(
   }));
 }
 
-function parseZrevrange(
+export function parseZrevrange(
   flat: string[],
   startRank0: number,
 ): { playerId: string; score: number; rank: number }[] {
@@ -51,23 +52,25 @@ function parseZrevrange(
   return out;
 }
 
-export async function getTop100(week: string = weekId()): Promise<LeaderboardRow[]> {
+export async function getTop100(week?: string): Promise<LeaderboardRow[]> {
+  const w = week ?? (await getActiveWeekId());
   const redis = getRedis();
-  const cached = await redis.get(cacheKey(week));
+  const cached = await redis.get(cacheKey(w));
   if (cached) return JSON.parse(cached) as LeaderboardRow[];
 
-  const flat = await redis.zrevrange(lbKey(week), 0, 99, "WITHSCORES");
+  const flat = await redis.zrevrange(lbKey(w), 0, 99, "WITHSCORES");
   const rows = await enrich(parseZrevrange(flat, 0));
 
-  await redis.set(cacheKey(week), JSON.stringify(rows), "EX", TOP100_CACHE_TTL_SECONDS);
+  await redis.set(cacheKey(w), JSON.stringify(rows), "EX", TOP100_CACHE_TTL_SECONDS);
   return rows;
 }
 
-export async function getMe(playerId: string, week: string = weekId()): Promise<MeResult> {
+export async function getMe(playerId: string, week?: string): Promise<MeResult> {
+  const w = week ?? (await getActiveWeekId());
   const redis = getRedis();
   const [rank0, scoreRaw] = await Promise.all([
-    redis.zrevrank(lbKey(week), playerId),
-    redis.zscore(lbKey(week), playerId),
+    redis.zrevrank(lbKey(w), playerId),
+    redis.zscore(lbKey(w), playerId),
   ]);
 
   if (rank0 === null) return { inTop100: false, rank: null, score: 0, window: [] };
@@ -75,9 +78,9 @@ export async function getMe(playerId: string, week: string = weekId()): Promise<
   const score = Number(scoreRaw);
   if (rank0 <= 99) return { inTop100: true, rank: rank0 + 1, score, window: [] };
 
-  const total = await redis.zcard(lbKey(week));
+  const total = await redis.zcard(lbKey(w));
   const { start, end } = neighborWindow(rank0, total);
-  const flat = await redis.zrevrange(lbKey(week), start, end, "WITHSCORES");
+  const flat = await redis.zrevrange(lbKey(w), start, end, "WITHSCORES");
   const window = (await enrich(parseZrevrange(flat, start))).map((row) => ({
     ...row,
     isMe: row.playerId === playerId,

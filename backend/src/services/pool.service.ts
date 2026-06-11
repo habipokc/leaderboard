@@ -1,5 +1,9 @@
 import { getRedis } from "../lib/redis.js";
-import { poolKey, weekEndUtc, weekId } from "../lib/week.js";
+import { getPrisma } from "../lib/prisma.js";
+import { getActiveWeekId } from "../lib/current-week.js";
+import { poolKey } from "../lib/week.js";
+
+const WEEK_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface PoolStatus {
   week: string;
@@ -9,12 +13,16 @@ export interface PoolStatus {
 }
 
 export async function getCurrentPool(): Promise<PoolStatus> {
-  const week = weekId();
-  const value = (await getRedis().get(poolKey(week))) ?? "0";
-  const endsAt = weekEndUtc();
+  const week = await getActiveWeekId();
+  const [value, weekRow] = await Promise.all([
+    getRedis().get(poolKey(week)),
+    getPrisma().week.findUnique({ where: { id: week }, select: { startedAt: true } }),
+  ]);
+  const startedAt = weekRow?.startedAt ?? new Date();
+  const endsAt = new Date(startedAt.getTime() + WEEK_DURATION_MS);
   return {
     week,
-    poolKurus: value,
+    poolKurus: value ?? "0",
     endsAt: endsAt.toISOString(),
     remainingSeconds: Math.max(0, Math.floor((endsAt.getTime() - Date.now()) / 1000)),
   };
