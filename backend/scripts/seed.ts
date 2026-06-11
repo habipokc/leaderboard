@@ -2,13 +2,18 @@ import "dotenv/config";
 import { faker } from "@faker-js/faker";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { ulid } from "ulid";
+import { monotonicFactory } from "ulid";
 import { getRedis } from "../src/lib/redis.js";
 import { getMongo, closeMongo } from "../src/lib/mongo.js";
 import { lbKey, poolKey, weekId } from "../src/lib/week.js";
 
 const SEED_PLAYERS = Number(process.env.SEED_PLAYERS ?? 100_000);
 const CHUNK = 5_000;
+
+// Düz ulid() aynı milisaniyede üretilen id'lerde sıra garantisi vermez;
+// monotonicFactory süreç içinde kesin artan ULID üretir → tie-break kuralı
+// ("eşit skorda hesabı eski olan üstte", plan 4.1) seed verisinde de geçerli olur.
+const ulid = monotonicFactory();
 
 async function main() {
   const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
@@ -38,8 +43,6 @@ async function main() {
   for (let done = 0; done < SEED_PLAYERS; done += CHUNK) {
     const n = Math.min(CHUNK, SEED_PLAYERS - done);
 
-    // ULID zaman sıralı: önce üretilen id lexicographic olarak küçüktür →
-    // skor eşitliğinde "hesabı eski olan üstte" kuralı (plan 4.1) kendiliğinden işler.
     const rows = Array.from({ length: n }, (_, i) => {
       const score = faker.number.int({ min: 0, max: 1_000_000 }); // haftalık kazanç (coin)
       return {
@@ -68,7 +71,11 @@ async function main() {
       pipeline.zadd(lbKey(week), r.score, r.id);
       poolKurus += BigInt(r.score) * 2n; // %2 havuz katkısı, kuruş cinsinden tam sayı (D13)
     }
-    await pipeline.exec();
+    // ioredis pipeline'ı komut bazında hata döndürür, promise reject etmez —
+    // sessizce eksik üye yazılmasın diye sonuçlar taranır.
+    const results = await pipeline.exec();
+    const failed = results?.find(([err]) => err !== null);
+    if (failed) throw failed[0];
 
     console.log(`  ${done + n}/${SEED_PLAYERS}`);
   }
