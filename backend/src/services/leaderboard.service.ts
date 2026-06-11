@@ -23,7 +23,9 @@ export interface MeResult {
 
 const cacheKey = (week: string): string => `cache:top100:${week}`;
 
-async function enrich(entries: { playerId: string; score: number; rank: number }[]): Promise<LeaderboardRow[]> {
+async function enrich(
+  entries: { playerId: string; score: number; rank: number }[],
+): Promise<LeaderboardRow[]> {
   const players = await getPrisma().player.findMany({
     where: { id: { in: entries.map((e) => e.playerId) } },
     select: { id: true, username: true, country: true },
@@ -38,7 +40,10 @@ async function enrich(entries: { playerId: string; score: number; rank: number }
   }));
 }
 
-function parseZrevrange(flat: string[], startRank0: number): { playerId: string; score: number; rank: number }[] {
+function parseZrevrange(
+  flat: string[],
+  startRank0: number,
+): { playerId: string; score: number; rank: number }[] {
   const out: { playerId: string; score: number; rank: number }[] = [];
   for (let i = 0; i < flat.length; i += 2) {
     out.push({ playerId: flat[i], score: Number(flat[i + 1]), rank: startRank0 + i / 2 + 1 });

@@ -14,7 +14,10 @@ export interface EarnResult {
 }
 
 export async function earn(playerId: string, amount: number): Promise<EarnResult> {
-  const player = await getPrisma().player.findUnique({ where: { id: playerId }, select: { id: true } });
+  const player = await getPrisma().player.findUnique({
+    where: { id: playerId },
+    select: { id: true },
+  });
   if (!player) throw new PlayerNotFoundError(playerId);
 
   const week = weekId();
@@ -37,7 +40,11 @@ export async function earn(playerId: string, amount: number): Promise<EarnResult
 
   // Yüksek hacimli log — cevabı bloklamasın diye fire-and-forget (plan 5: async Mongo log)
   void getMongo()
-    .then((db) => db.collection("earn_events").insertOne({ playerId, amount, poolContribution, week, ts: new Date() }))
+    .then((db) =>
+      db
+        .collection("earn_events")
+        .insertOne({ playerId, amount, poolContribution, week, ts: new Date() }),
+    )
     .catch((err) => console.error("earn_events log failed:", err));
 
   return { playerId, amount, poolContribution, newScore, week };
