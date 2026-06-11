@@ -1,6 +1,8 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import { ZodError } from "zod";
 import { scoreRoutes } from "./routes/score.routes.js";
+import { leaderboardRoutes } from "./routes/leaderboard.routes.js";
+import { poolRoutes } from "./routes/pool.routes.js";
 import { PlayerNotFoundError } from "./services/earn.service.js";
 
 export function createApp() {
@@ -12,6 +14,8 @@ export function createApp() {
   });
 
   app.use("/api/score", scoreRoutes);
+  app.use("/api/leaderboard", leaderboardRoutes);
+  app.use("/api/pool", poolRoutes);
 
   // Express only treats a 4-arg function as error-handling middleware; `next` must
   // stay in the signature even though it is unused.
