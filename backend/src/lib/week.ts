@@ -1,0 +1,19 @@
+// ISO-8601 hafta hesabı: hafta Pazartesi başlar; bir hafta, Perşembe'sinin
+// düştüğü yıla aittir (bu yüzden 29 Aralık 2025 → 2026-W01 olabilir).
+export function isoWeekOf(date: Date): { year: number; week: number } {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const day = d.getUTCDay() || 7; // Pazartesi=1 ... Pazar=7
+  d.setUTCDate(d.getUTCDate() + 4 - day); // haftanın Perşembe'sine git
+  const year = d.getUTCFullYear();
+  const yearStart = Date.UTC(year, 0, 1);
+  const week = Math.ceil(((d.getTime() - yearStart) / 86_400_000 + 1) / 7);
+  return { year, week };
+}
+
+export function weekId(date: Date = new Date()): string {
+  const { year, week } = isoWeekOf(date);
+  return `${year}-W${String(week).padStart(2, "0")}`;
+}
+
+export const lbKey = (id: string = weekId()): string => `lb:${id}`;
+export const poolKey = (id: string = weekId()): string => `pool:${id}`;
