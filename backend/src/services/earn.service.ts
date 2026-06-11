@@ -26,9 +26,14 @@ export async function earn(playerId: string, amount: number): Promise<EarnResult
     .incrby(poolKey(week), poolContribution)
     .exec();
 
-  const failed = results?.find(([err]) => err !== null);
+  // MULTI burada "araya başka istemci giremez" garantisi verir, rollback DEĞİL:
+  // EXEC çalıştıysa kuyruktaki tüm komutlar koşar; tekil komut hatası aşağıda
+  // yakalanıp 500 olarak yüzeye çıkar (iki anahtar da bu kod yolunun sahip olduğu
+  // integer sayaçlar olduğundan pratikte tek risk bağlantı kopmasıdır).
+  if (!results) throw new Error("redis multi aborted");
+  const failed = results.find(([err]) => err !== null);
   if (failed) throw failed[0];
-  const newScore = Number(results![0][1]);
+  const newScore = Number(results[0][1]);
 
   // Yüksek hacimli log — cevabı bloklamasın diye fire-and-forget (plan 5: async Mongo log)
   void getMongo()

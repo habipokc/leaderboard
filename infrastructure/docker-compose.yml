@@ -35,6 +35,20 @@ services:
       timeout: 3s
       retries: 10
 
+  # Tek seferlik şema migration'ı: build hedefi prisma CLI'yi içerir. API bu servis
+  # başarıyla bitmeden başlamaz → sıfırdan `docker compose up` şemayı otomatik kurar.
+  migrate:
+    build:
+      context: ../backend
+      target: build
+    environment:
+      DATABASE_URL: postgresql://lb:${POSTGRES_PASSWORD:-lbpass}@postgres:5432/leaderboard
+    command: ["pnpm", "prisma", "migrate", "deploy"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     build: ../backend
     environment:
@@ -49,6 +63,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
       interval: 10s
