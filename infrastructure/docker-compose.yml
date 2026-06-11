@@ -71,6 +71,26 @@ services:
       timeout: 3s
       retries: 5
 
+  # Dağıtım worker'ı: aynı imaj, farklı entrypoint. BullMQ repeatable job'ı
+  # buradan kayıt eder; /admin/end-week ile tetiklenen job'ları da bu process işler.
+  worker:
+    build: ../backend
+    command: ["node", "dist/worker.js"]
+    environment:
+      DATABASE_URL: postgresql://lb:${POSTGRES_PASSWORD:-lbpass}@postgres:5432/leaderboard
+      MONGO_URL: mongodb://mongo:27017/leaderboard
+      REDIS_URL: redis://redis:6379
+      DISTRIBUTION_CRON: ${DISTRIBUTION_CRON:-59 23 * * 0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
   web:
     build: ../frontend
     ports:
