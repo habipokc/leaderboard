@@ -1,0 +1,61 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Player {
+  id         String   @id @db.Char(26) // ULID — zaman sıralı; tie-break kuralının temeli (plan 4.1)
+  username   String   @unique
+  country    String   @db.Char(2)
+  avatarSeed String   @map("avatar_seed")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  wallet  Wallet?
+  rewards RewardDistribution[]
+
+  @@map("players")
+}
+
+model Wallet {
+  playerId  String   @id @map("player_id") @db.Char(26)
+  balance   BigInt   @default(0) // kuruş (D13)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  player Player @relation(fields: [playerId], references: [id])
+
+  @@map("wallets")
+}
+
+enum WeekStatus {
+  active
+  distributing
+  completed
+}
+
+model Week {
+  id            String     @id // örn. "2026-W24"
+  status        WeekStatus @default(active)
+  poolTotal     BigInt     @default(0) @map("pool_total") // kuruş (D13)
+  distributedAt DateTime?  @map("distributed_at")
+
+  rewards RewardDistribution[]
+
+  @@map("weeks")
+}
+
+model RewardDistribution {
+  id       Int    @id @default(autoincrement())
+  weekId   String @map("week_id")
+  playerId String @map("player_id") @db.Char(26)
+  rank     Int
+  amount   BigInt // kuruş (D13)
+
+  week   Week   @relation(fields: [weekId], references: [id])
+  player Player @relation(fields: [playerId], references: [id])
+
+  @@unique([weekId, playerId]) // idempotency güvencesi (plan 4.2)
+  @@map("reward_distributions")
+}
