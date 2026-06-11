@@ -1,8 +1,12 @@
 import { Router } from "express";
+import { z } from "zod";
 import { ulid } from "ulid";
 import { getDistributionQueue } from "../lib/queue.js";
+import { setSimConfig } from "../services/simulator.service.js";
 
 export const adminRoutes = Router();
+
+const simStartSchema = z.object({ rate: z.number().int().positive().max(10_000).optional() });
 
 adminRoutes.post("/ping", (_req, res) => {
   res.json({ ok: true });
@@ -14,6 +18,27 @@ adminRoutes.post("/end-week", async (_req, res, next) => {
     const jobId = ulid();
     await getDistributionQueue().add("end-week", {}, { jobId });
     res.status(202).json({ ok: true, jobId });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Trafik simülatörünü aç — worker decoupled Redis flag'ini okuyup earn üretmeye başlar.
+adminRoutes.post("/sim/start", async (req, res, next) => {
+  try {
+    const { rate } = simStartSchema.parse(req.body ?? {});
+    const config = await setSimConfig(true, rate);
+    res.json({ ok: true, ...config });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Trafik simülatörünü kapat.
+adminRoutes.post("/sim/stop", async (_req, res, next) => {
+  try {
+    const config = await setSimConfig(false);
+    res.json({ ok: true, ...config });
   } catch (err) {
     next(err);
   }

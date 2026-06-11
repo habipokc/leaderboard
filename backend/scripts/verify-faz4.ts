@@ -111,7 +111,9 @@ async function main(): Promise<void> {
   assert(w3row?.status === "active", "W3 (-3) opened as active — repeatable cycle works");
   assert((await redis.get("current_week")) === W3, "current_week pointer flipped to W3");
 
-  console.log("\n✅ FAZ4 end-to-end verification PASSED (queue -> worker -> distribute, x2 cycles)");
+  console.log(
+    "\n✅ FAZ4 end-to-end verification PASSED (queue -> worker -> distribute, x2 cycles)",
+  );
 
   // Temizlik
   await worker.close();
