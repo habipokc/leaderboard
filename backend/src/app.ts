@@ -1,4 +1,5 @@
 import express, { type NextFunction, type Request, type Response } from "express";
+import cors from "cors";
 import { ZodError } from "zod";
 import { authRoutes } from "./routes/auth.routes.js";
 import { scoreRoutes } from "./routes/score.routes.js";
@@ -11,6 +12,13 @@ import { PlayerNotFoundError as AuthPlayerNotFound } from "./services/auth.servi
 
 export function createApp() {
   const app = express();
+  // Dev'de frontend (Vite :5173) ayrı origin'den çağırır; prod'da nginx aynı origin
+  // üzerinden sunduğu için CORS pratikte devre dışı kalır. Bearer token kullandığımız
+  // için credentials (cookie) gerekmez. Birden çok origin virgülle ayrılabilir.
+  const corsOrigin = (process.env.CORS_ORIGIN ?? "http://localhost:5173")
+    .split(",")
+    .map((o) => o.trim());
+  app.use(cors({ origin: corsOrigin }));
   app.use(express.json());
 
   app.get("/api/health", (_req, res) => {
