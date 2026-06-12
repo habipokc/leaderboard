@@ -34,3 +34,26 @@ export interface PlayAsResponse {
   token: string;
   player: Player;
 }
+
+export interface EarnResult {
+  playerId: string;
+  amount: number;
+  poolContribution: number;
+  newScore: number;
+  week: string;
+}
+
+export interface WinnerRow {
+  rank: number;
+  playerId: string;
+  username: string;
+  country: string;
+  amount: string;
+}
+
+export interface LastRewards {
+  week: string;
+  poolKurus: string;
+  distributedAt: string;
+  winners: WinnerRow[];
+}

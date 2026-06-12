@@ -1,4 +1,11 @@
-import type { LeaderboardRow, MeResult, PlayAsResponse, PoolStatus } from "./types";
+import type {
+  EarnResult,
+  LastRewards,
+  LeaderboardRow,
+  MeResult,
+  PlayAsResponse,
+  PoolStatus,
+} from "./types";
 
 const BASE = import.meta.env.VITE_API_URL ?? "http://localhost:3000/api";
 
@@ -40,6 +47,14 @@ export function fetchMe(token: string): Promise<MeResult> {
 
 export function fetchPool(token: string): Promise<PoolStatus> {
   return request<PoolStatus>("/pool/current", {}, token);
+}
+
+export function earn(token: string): Promise<EarnResult> {
+  return request<EarnResult>("/score/earn", { method: "POST", body: "{}" }, token);
+}
+
+export function fetchLastRewards(token: string): Promise<LastRewards | null> {
+  return request<LastRewards | null>("/leaderboard/last-rewards", {}, token);
 }
 
 export { ApiError };

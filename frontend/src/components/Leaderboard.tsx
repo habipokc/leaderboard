@@ -1,8 +1,11 @@
 import { useRef } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMe, useTop100 } from "../hooks/useLeaderboard";
 import { useAuthStore } from "../store/auth";
 import type { LeaderboardRow } from "../lib/types";
 import { PlayerRow } from "./PlayerRow";
+
+const ROW_HEIGHT = 60;
 
 function Skeleton() {
   return (
@@ -18,7 +21,22 @@ export function Leaderboard() {
   const playerId = useAuthStore((s) => s.player?.id);
   const top = useTop100();
   const me = useMe();
+  const scrollRef = useRef<HTMLDivElement>(null);
   const meRef = useRef<HTMLDivElement>(null);
+
+  const rows: LeaderboardRow[] = (top.data ?? []).map((r) => ({
+    ...r,
+    isMe: r.playerId === playerId,
+  }));
+
+  // Top100 yalnızca 100 satır olsa da sanal liste kriteri (DoD): büyük listelerde
+  // de donmadan kayması için yalnızca görünür satırlar DOM'a basılır.
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 8,
+  });
 
   if (!playerId) {
     return (
@@ -38,10 +56,8 @@ export function Leaderboard() {
 
   if (top.isLoading || !top.data) return <Skeleton />;
 
-  const rows: LeaderboardRow[] = top.data.map((r) => ({ ...r, isMe: r.playerId === playerId }));
   const meInTop = me.data?.inTop100 ?? rows.some((r) => r.isMe);
   const meWindow = me.data?.window ?? [];
-
   const scrollToMe = () => meRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
 
   return (
@@ -63,13 +79,27 @@ export function Leaderboard() {
 
       {rows.length === 0 ? (
         <p className="rounded-2xl bg-slate-800/40 px-5 py-10 text-center text-slate-400">
-          Henüz skor yok. Simülatörü aç ya da "earn" ile ilk puanı sen üret.
+          Henüz skor yok. Simülatörü aç ya da "Coin kazan" ile ilk puanı sen üret.
         </p>
       ) : (
-        <div className="space-y-1">
-          {rows.map((row) => (
-            <PlayerRow key={row.playerId} row={row} />
-          ))}
+        <div ref={scrollRef} className="max-h-[60vh] overflow-y-auto">
+          <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
+            {virtualizer.getVirtualItems().map((vi) => (
+              <div
+                key={rows[vi.index].playerId}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  height: ROW_HEIGHT,
+                  transform: `translateY(${vi.start}px)`,
+                }}
+              >
+                <PlayerRow row={rows[vi.index]} />
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
