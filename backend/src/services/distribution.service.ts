@@ -10,6 +10,7 @@ import {
 } from "../lib/current-week.js";
 import { parseZrevrange } from "./leaderboard.service.js";
 import { calculateRewards } from "./reward.service.js";
+import { publishLeaderboardEvent } from "../lib/events.js";
 
 export interface DistributionResult {
   status: "distributed" | "skipped";
@@ -114,6 +115,9 @@ export async function distributeWeek(weekOverride?: string): Promise<Distributio
   // Redis temizliği — idempotent (SET tekrarlanabilir, DEL eksik anahtarda no-op)
   await setActiveWeekId(nextId);
   await redis.del(lbKey(week), poolKey(week));
+
+  // Dağıtım bitti: client'lar ödül modalını/yeni boş tabloyu anında görsün.
+  publishLeaderboardEvent({ type: "week:distributed", week, nextWeek: nextId, ts: Date.now() });
 
   return { status: "distributed", week, nextWeek: nextId, rewardCount: rewards.length };
 }

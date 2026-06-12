@@ -3,6 +3,7 @@ import { getMongo } from "../lib/mongo.js";
 import { getPrisma } from "../lib/prisma.js";
 import { lbKey, poolKey } from "../lib/week.js";
 import { getActiveWeekId } from "../lib/current-week.js";
+import { publishLeaderboardEvent } from "../lib/events.js";
 
 export class PlayerNotFoundError extends Error {}
 
@@ -47,6 +48,9 @@ export async function earn(playerId: string, amount: number): Promise<EarnResult
         .insertOne({ playerId, amount, poolContribution, week, ts: new Date() }),
     )
     .catch((err) => console.error("earn_events log failed:", err));
+
+  // Canlı leaderboard sinyali — bağlı tüm client'lar <1sn içinde tazelenir (polling fallback).
+  publishLeaderboardEvent({ type: "leaderboard:update", week, ts: Date.now() });
 
   return { playerId, amount, poolContribution, newScore, week };
 }
