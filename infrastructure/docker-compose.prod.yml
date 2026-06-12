@@ -1,0 +1,86 @@
+# Production override — base ile birlikte kullanılır:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Gerekli env (infrastructure/.env): DOMAIN, CERTBOT_EMAIL, POSTGRES_PASSWORD (güçlü),
+# JWT_SECRET, ADMIN_KEY, SEED_PLAYERS. TLS sertifikaları ilk kez ./init-letsencrypt.sh ile alınır.
+
+services:
+  postgres:
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+
+  mongo:
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  redis:
+    restart: unless-stopped
+    # 1M ZSET + havuz ~ birkaç yüz MB; maxmemory ile şişmeyi sınırla (LRU yok, veri kritik)
+    command: ["redis-server", "--save", "60", "1", "--maxmemory", "768mb"]
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  api:
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      ADMIN_KEY: ${ADMIN_KEY:?set ADMIN_KEY}
+      CORS_ORIGIN: https://${DOMAIN}
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  worker:
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      ADMIN_KEY: ${ADMIN_KEY:?set ADMIN_KEY}
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+
+  web:
+    restart: unless-stopped
+    # Prod'da TLS terminasyonu burada; 8080 yerine 80/443 dışa açılır.
+    ports: !override
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    # Resmi entrypoint template'i render eder, sonra bu komut exec edilir. 6 saatte bir
+    # nginx reload → certbot'un yenilediği sertifikalar canlıya alınır (restart gerekmez).
+    command: ["sh", "-c", "while :; do sleep 6h; nginx -s reload; done & nginx -g 'daemon off;'"]
+    volumes:
+      # Template başlangıçta envsubst ile render edilir → /etc/nginx/conf.d/default.conf
+      - ./nginx.prod.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - certbot-etc:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/ >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Let's Encrypt sertifika yenileme — 12 saatte bir dener, web nginx 6 saatte reload eder.
+  certbot:
+    image: certbot/certbot
+    restart: unless-stopped
+    volumes:
+      - certbot-etc:/etc/letsencrypt
+      - certbot-www:/var/www/certbot
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot; sleep 12h & wait $${!}; done'"
+
+volumes:
+  certbot-etc:
+  certbot-www:
