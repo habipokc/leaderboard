@@ -54,4 +54,37 @@ describe("calculateRewards", () => {
     const total = result.reduce((sum, r) => sum + r.amount, 0);
     expect(total).toBe(10_000);
   });
+
+  // Az-oyunculu hafta: payda gerçek kazanan sayısına (n+1-rank) göre ölçeklenmeli,
+  // sabit 101'e değil. Aksi halde kuyruğun bir kısmı eksik dağıtılıp para rank1'e
+  // kayar (oranlar bozulur). Bu testler dinamik paydayı kilitler.
+  describe("fewer-than-100 winners scale the denominator dynamically", () => {
+    function firstN(n: number): RewardEntry[] {
+      return Array.from({ length: n }, (_, i) => ({ playerId: `p${i + 1}`, rank: i + 1 }));
+    }
+
+    it("still distributes the whole pool exactly for N=40", () => {
+      const result = calculateRewards(firstN(40), 1_000_000);
+      const total = result.reduce((sum, r) => sum + r.amount, 0);
+      expect(total).toBe(1_000_000);
+    });
+
+    it("keeps the tail monotonic for N=40 (no rank starved)", () => {
+      const result = calculateRewards(firstN(40), 1_000_000).sort((a, b) => a.rank - b.rank);
+      for (let r = 4; r < 40; r++) {
+        expect(result[r - 1].amount).toBeGreaterThanOrEqual(result[r].amount);
+      }
+      // Son kazanan (rank40) ağırlık 1 ile pozitif pay almalı — kuyruğun ucu açken.
+      expect(result[39].amount).toBeGreaterThan(0);
+    });
+
+    it("uses weight n+1-rank, not a fixed 101 (rank39 ~= 2x rank40 at N=40)", () => {
+      const result = calculateRewards(firstN(40), 10_000_000).sort((a, b) => a.rank - b.rank);
+      const rank39 = result[38].amount; // dinamik ağırlık 2
+      const rank40 = result[39].amount; // dinamik ağırlık 1
+      // Dinamik paydada oran ~2.0; sabit 101-rank olsaydı ~1.016 olurdu.
+      expect(rank39 / rank40).toBeGreaterThan(1.8);
+      expect(rank39 / rank40).toBeLessThan(2.2);
+    });
+  });
 });
