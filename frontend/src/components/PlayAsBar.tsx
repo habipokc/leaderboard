@@ -1,13 +1,28 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { usePlayAs } from "../hooks/useLeaderboard";
 import { useAuthStore } from "../store/auth";
+import { fetchDemoSamples } from "../lib/api";
 import { avatarColor, countryFlag, initials } from "../lib/format";
 
-// Play-as kontrol çubuğu: rastgele oyuncu veya ID ile giriş + aktif oyuncu rozeti.
+// Play-as kontrol çubuğu: demo kısayolları + rastgele oyuncu / ID ile giriş + aktif oyuncu rozeti.
 export function PlayAsBar() {
   const player = useAuthStore((s) => s.player);
   const playAs = usePlayAs();
   const [id, setId] = useState("");
+
+  // Kürate demo profilleri: jüri her UI durumunu tek tıkla görsün (şansa bırakma).
+  const { data: samples } = useQuery({
+    queryKey: ["demo-samples"],
+    queryFn: fetchDemoSamples,
+    staleTime: 15_000,
+  });
+  const shortcuts: { label: string; id: string | null }[] = [
+    { label: "🥇 Lider", id: samples?.top1 ?? null },
+    { label: "Ortalarda", id: samples?.mid ?? null },
+    { label: "Top 100 dışı", id: samples?.outside ?? null },
+    { label: "Skorsuz", id: samples?.unranked ?? null },
+  ];
 
   const submitId = (e: React.FormEvent) => {
     e.preventDefault();
@@ -17,6 +32,21 @@ export function PlayAsBar() {
 
   return (
     <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {shortcuts
+          .filter((s) => s.id)
+          .map((s) => (
+            <button
+              key={s.label}
+              type="button"
+              onClick={() => playAs.mutate(s.id!)}
+              disabled={playAs.isPending}
+              className="rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-indigo-400 hover:bg-slate-800 disabled:opacity-40"
+            >
+              {s.label}
+            </button>
+          ))}
+      </div>
       <div className="flex items-center gap-2">
         <button
           type="button"

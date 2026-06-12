@@ -37,6 +37,18 @@ export function playAs(playerId?: string): Promise<PlayAsResponse> {
   });
 }
 
+// Demo kısayolları: her UI durumunu temsil eden gerçek playerId'ler (null = o ölçekte yok).
+export interface DemoSamples {
+  top1: string | null;
+  mid: string | null;
+  outside: string | null;
+  unranked: string | null;
+}
+
+export function fetchDemoSamples(): Promise<DemoSamples> {
+  return request<DemoSamples>("/auth/samples");
+}
+
 export function fetchTop100(token: string): Promise<LeaderboardRow[]> {
   return request<LeaderboardRow[]>("/leaderboard/top", {}, token);
 }
