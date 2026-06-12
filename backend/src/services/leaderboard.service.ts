@@ -88,3 +88,52 @@ export async function getMe(playerId: string, week?: string): Promise<MeResult> 
 
   return { inTop100: false, rank: rank0 + 1, score, window };
 }
+
+export interface WinnerRow {
+  rank: number;
+  playerId: string;
+  username: string;
+  country: string;
+  amount: string; // kuruş, BigInt güvenliği için string (D13)
+}
+
+export interface LastRewards {
+  week: string;
+  poolKurus: string;
+  distributedAt: string;
+  winners: WinnerRow[];
+}
+
+// En son tamamlanmış haftanın ödül dağıtımı — "geçen haftanın kazananları" modali için.
+export async function getLastRewards(limit = 100): Promise<LastRewards | null> {
+  const prisma = getPrisma();
+  const week = await prisma.week.findFirst({
+    where: { status: "completed" },
+    orderBy: { distributedAt: "desc" },
+  });
+  if (!week || !week.distributedAt) return null;
+
+  const rewards = await prisma.rewardDistribution.findMany({
+    where: { weekId: week.id },
+    orderBy: { rank: "asc" },
+    take: limit,
+  });
+  const players = await prisma.player.findMany({
+    where: { id: { in: rewards.map((r) => r.playerId) } },
+    select: { id: true, username: true, country: true },
+  });
+  const byId = new Map(players.map((p) => [p.id, p]));
+
+  return {
+    week: week.id,
+    poolKurus: week.poolTotal.toString(),
+    distributedAt: week.distributedAt.toISOString(),
+    winners: rewards.map((r) => ({
+      rank: r.rank,
+      playerId: r.playerId,
+      username: byId.get(r.playerId)?.username ?? "unknown",
+      country: byId.get(r.playerId)?.country ?? "??",
+      amount: r.amount.toString(),
+    })),
+  };
+}

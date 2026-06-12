@@ -1,7 +1,15 @@
 import { Router } from "express";
-import { getMe, getTop100 } from "../services/leaderboard.service.js";
+import { getLastRewards, getMe, getTop100 } from "../services/leaderboard.service.js";
 
 export const leaderboardRoutes = Router();
+
+leaderboardRoutes.get("/last-rewards", async (_req, res, next) => {
+  try {
+    res.json(await getLastRewards());
+  } catch (err) {
+    next(err);
+  }
+});
 
 leaderboardRoutes.get("/top", async (req, res, next) => {
   try {
