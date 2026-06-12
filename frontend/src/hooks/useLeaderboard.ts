@@ -1,8 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { earn, fetchLastRewards, fetchMe, fetchPool, fetchTop100, playAs } from "../lib/api";
 import { useAuthStore } from "../store/auth";
+import { useRealtimeStore } from "../store/realtime";
 
-const LIVE_REFETCH_MS = 5000; // plan 7: React Query 5sn polling — simülatör trafiği canlı görünür
+// Socket bağlıyken güncellemeler push ile gelir → polling kapalı. Kopuksa 5sn polling
+// fallback devreye girer (plan D7/D8: önce polling, üstüne socket; socket düşerse polling).
+const LIVE_REFETCH_MS = 5000;
+function useLiveInterval(): number | false {
+  return useRealtimeStore((s) => s.connected) ? false : LIVE_REFETCH_MS;
+}
 
 export function usePlayAs() {
   const setAuth = useAuthStore((s) => s.setAuth);
@@ -19,31 +25,34 @@ export function usePlayAs() {
 
 export function useTop100() {
   const token = useAuthStore((s) => s.token);
+  const refetchInterval = useLiveInterval();
   return useQuery({
     queryKey: ["top100"],
     queryFn: () => fetchTop100(token!),
     enabled: !!token,
-    refetchInterval: LIVE_REFETCH_MS,
+    refetchInterval,
   });
 }
 
 export function useMe() {
   const token = useAuthStore((s) => s.token);
+  const refetchInterval = useLiveInterval();
   return useQuery({
     queryKey: ["me"],
     queryFn: () => fetchMe(token!),
     enabled: !!token,
-    refetchInterval: LIVE_REFETCH_MS,
+    refetchInterval,
   });
 }
 
 export function usePool() {
   const token = useAuthStore((s) => s.token);
+  const refetchInterval = useLiveInterval();
   return useQuery({
     queryKey: ["pool"],
     queryFn: () => fetchPool(token!),
     enabled: !!token,
-    refetchInterval: LIVE_REFETCH_MS,
+    refetchInterval,
   });
 }
 

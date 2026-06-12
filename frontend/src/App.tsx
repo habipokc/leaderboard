@@ -7,10 +7,14 @@ import { EarnButton } from "./components/EarnButton";
 import { RewardsModal } from "./components/RewardsModal";
 import { DemoControls } from "./components/DemoControls";
 import { useAuthStore } from "./store/auth";
+import { useRealtimeStore } from "./store/realtime";
+import { useRealtimeSync } from "./hooks/useRealtime";
 
 export default function App() {
   const [rewardsOpen, setRewardsOpen] = useState(false);
   const hasPlayer = useAuthStore((s) => !!s.player);
+  const connected = useRealtimeStore((s) => s.connected);
+  useRealtimeSync();
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -20,6 +24,17 @@ export default function App() {
             <div className="flex items-center gap-2">
               <span className="text-xl">🏆</span>
               <h1 className="text-lg font-bold tracking-tight">Panteon Leaderboard</h1>
+              <span
+                className="flex items-center gap-1 text-[10px] font-medium text-slate-400"
+                title={connected ? "Socket bağlı — anlık güncelleme" : "Polling fallback (5sn)"}
+              >
+                <span
+                  className={`inline-block h-2 w-2 rounded-full ${
+                    connected ? "animate-pulse bg-emerald-400" : "bg-amber-400"
+                  }`}
+                />
+                {connected ? "CANLI" : "POLL"}
+              </span>
             </div>
             <button
               type="button"
