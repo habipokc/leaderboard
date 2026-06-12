@@ -14,9 +14,9 @@ describe("ISO week helpers", () => {
     expect(weekId(new Date(Date.UTC(2021, 0, 1)))).toBe("2020-W53");
   });
 
-  it("builds redis keys from a week id", () => {
-    expect(lbKey("2026-W24")).toBe("lb:2026-W24");
-    expect(poolKey("2026-W24")).toBe("pool:2026-W24");
+  it("builds hash-tagged redis keys from a week id (same cluster slot)", () => {
+    expect(lbKey("2026-W24")).toBe("lb:{2026-W24}");
+    expect(poolKey("2026-W24")).toBe("pool:{2026-W24}");
   });
 });
 

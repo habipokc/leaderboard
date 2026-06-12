@@ -22,7 +22,8 @@ export interface MeResult {
   window: LeaderboardRow[]; // top 100 içindeyse boş — client top listesinde işaretler
 }
 
-const cacheKey = (week: string): string => `cache:top100:${week}`;
+// Aynı haftanın diğer anahtarlarıyla aynı slot: hash-tag `{week}` (lb/pool ile hizalı).
+const cacheKey = (week: string): string => `cache:top100:{${week}}`;
 
 async function enrich(
   entries: { playerId: string; score: number; rank: number }[],

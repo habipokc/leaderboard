@@ -15,8 +15,11 @@ export function weekId(date: Date = new Date()): string {
   return `${year}-W${String(week).padStart(2, "0")}`;
 }
 
-export const lbKey = (id: string = weekId()): string => `lb:${id}`;
-export const poolKey = (id: string = weekId()): string => `pool:${id}`;
+// Hash-tag `{id}`: Redis Cluster'da slot, ilk `{...}` içindeki kısımdan hesaplanır.
+// Aynı haftanın lb/pool/cache anahtarları aynı tag'i taşır → aynı slot'a düşer; böylece
+// earn pipeline'ı (zincrby+incrby) ve dağıtımdaki çok-anahtarlı DEL CROSSSLOT vermez.
+export const lbKey = (id: string = weekId()): string => `lb:{${id}}`;
+export const poolKey = (id: string = weekId()): string => `pool:{${id}}`;
 
 // Haftanın bitiş anı: bir sonraki Pazartesi 00:00 UTC (exclusive sınır).
 export function weekEndUtc(date: Date = new Date()): Date {
