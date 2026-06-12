@@ -6,6 +6,7 @@ import { Leaderboard } from "./components/Leaderboard";
 import { EarnButton } from "./components/EarnButton";
 import { RewardsModal } from "./components/RewardsModal";
 import { DemoControls } from "./components/DemoControls";
+import { StickyRankBar } from "./components/StickyRankBar";
 import { useAuthStore } from "./store/auth";
 import { useRealtimeStore } from "./store/realtime";
 import { useRealtimeSync } from "./hooks/useRealtime";
@@ -65,6 +66,7 @@ export default function App() {
       </div>
 
       <RewardsModal open={rewardsOpen} onClose={() => setRewardsOpen(false)} />
+      {hasPlayer && <StickyRankBar />}
     </div>
   );
 }
