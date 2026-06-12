@@ -3,12 +3,20 @@ import { Worker } from "bullmq";
 import { distributeWeek } from "./services/distribution.service.js";
 import { getDistributionConnection, getDistributionQueue } from "./lib/queue.js";
 import { getSimConfig, simulateTick } from "./services/simulator.service.js";
+import { runDistributionWatchdog } from "./services/watchdog.service.js";
 
 const connection = getDistributionConnection();
 
 const worker = new Worker(
   "distribution",
-  async () => {
+  async (job) => {
+    // Bağımsız sağlık gözcüsü: dağıtım değil, "dağıtım gerçekten tamamlandı mı"
+    // kontrolü. Ayrı job adı, aynı kuyruk/connection — ek altyapı gerektirmez.
+    if (job.name === "watchdog") {
+      const health = await runDistributionWatchdog();
+      console.log("watchdog result:", health);
+      return health;
+    }
     const result = await distributeWeek();
     console.log("distribution job result:", result);
     return result;
@@ -27,7 +35,16 @@ await getDistributionQueue().add(
   { repeat: { pattern: cron }, jobId: "weekly-distribution" },
 );
 
-console.log(`distribution worker started (cron: ${cron})`);
+// Watchdog: ana dağıtımdan ~1 saat sonra (varsayılan Pzt 00:59 UTC) bağımsız kontrol.
+// Dağıtım sessizce çökerse hafta "distributing"de kalır; bu gözcü onu yakalar.
+const watchdogCron = process.env.WATCHDOG_CRON ?? "59 0 * * 1";
+await getDistributionQueue().add(
+  "watchdog",
+  {},
+  { repeat: { pattern: watchdogCron }, jobId: "distribution-watchdog" },
+);
+
+console.log(`distribution worker started (cron: ${cron}, watchdog: ${watchdogCron})`);
 
 // Trafik simülatörü: her saniye sim flag'lerini oku, açıksa rate kadar earn üret.
 // Kontrol decoupled — admin /sim/start|stop Redis flag'lerini değiştirir, bu loop yansıtır.

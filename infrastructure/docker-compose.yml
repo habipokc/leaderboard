@@ -81,6 +81,7 @@ services:
       MONGO_URL: mongodb://mongo:27017/leaderboard
       REDIS_URL: redis://redis:6379
       DISTRIBUTION_CRON: ${DISTRIBUTION_CRON:-59 23 * * 0}
+      WATCHDOG_CRON: ${WATCHDOG_CRON:-59 0 * * 1}
     depends_on:
       postgres:
         condition: service_healthy
