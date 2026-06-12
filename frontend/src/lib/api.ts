@@ -1,0 +1,45 @@
+import type { LeaderboardRow, MeResult, PlayAsResponse, PoolStatus } from "./types";
+
+const BASE = import.meta.env.VITE_API_URL ?? "http://localhost:3000/api";
+
+class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("content-type", "application/json");
+  if (token) headers.set("authorization", `Bearer ${token}`);
+
+  const res = await fetch(`${BASE}${path}`, { ...init, headers });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new ApiError(res.status, body.error ?? `request failed: ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export function playAs(playerId?: string): Promise<PlayAsResponse> {
+  return request<PlayAsResponse>("/auth/play-as", {
+    method: "POST",
+    body: JSON.stringify(playerId ? { playerId } : {}),
+  });
+}
+
+export function fetchTop100(token: string): Promise<LeaderboardRow[]> {
+  return request<LeaderboardRow[]>("/leaderboard/top", {}, token);
+}
+
+export function fetchMe(token: string): Promise<MeResult> {
+  return request<MeResult>("/leaderboard/me", {}, token);
+}
+
+export function fetchPool(token: string): Promise<PoolStatus> {
+  return request<PoolStatus>("/pool/current", {}, token);
+}
+
+export { ApiError };
