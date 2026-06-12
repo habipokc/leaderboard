@@ -57,4 +57,27 @@ export function fetchLastRewards(token: string): Promise<LastRewards | null> {
   return request<LastRewards | null>("/leaderboard/last-rewards", {}, token);
 }
 
+// Admin (x-admin-key korumalı) — demo kontrolleri için.
+async function adminRequest<T>(path: string, adminKey: string, body: unknown = {}): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-admin-key": adminKey },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new ApiError(res.status, `admin request failed: ${res.status}`);
+  return res.json() as Promise<T>;
+}
+
+export function adminEndWeek(adminKey: string): Promise<{ ok: boolean; jobId: string }> {
+  return adminRequest("/admin/end-week", adminKey);
+}
+
+export function adminSim(
+  adminKey: string,
+  action: "start" | "stop",
+  rate?: number,
+): Promise<{ ok: boolean; enabled: boolean; rate: number }> {
+  return adminRequest(`/admin/sim/${action}`, adminKey, action === "start" && rate ? { rate } : {});
+}
+
 export { ApiError };

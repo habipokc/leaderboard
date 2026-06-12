@@ -5,6 +5,7 @@ import { Podium } from "./components/Podium";
 import { Leaderboard } from "./components/Leaderboard";
 import { EarnButton } from "./components/EarnButton";
 import { RewardsModal } from "./components/RewardsModal";
+import { DemoControls } from "./components/DemoControls";
 import { useAuthStore } from "./store/auth";
 
 export default function App() {
@@ -44,6 +45,8 @@ export default function App() {
         <main>
           <Leaderboard />
         </main>
+
+        <DemoControls />
       </div>
 
       <RewardsModal open={rewardsOpen} onClose={() => setRewardsOpen(false)} />
