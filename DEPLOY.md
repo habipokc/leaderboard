@@ -22,6 +22,10 @@ leaderboard.example.com.   A   <VPS_PUBLIC_IP>
 
 Verify it resolves: `dig +short leaderboard.example.com` → your IP.
 
+> **No domain?** A free wildcard-DNS host works with Let's Encrypt too:
+> `<ip-with-dashes>.sslip.io` (zero setup, resolves to that IP) or a DuckDNS subdomain
+> (`yourname.duckdns.org`, set its IP to the VPS). Put it in `DOMAIN` and proceed.
+
 ## 2. VPS preparation
 
 ```bash
@@ -75,12 +79,22 @@ On success you'll see `Bitti → https://leaderboard.example.com`.
 
 ## 5. Seed the database (1M players)
 
-The `migrate` service already ran the schema. Seed players + Redis ZSET:
+The `migrate` service already ran the schema. Seed players + Redis ZSET.
+
+> The runtime `api`/`worker` image ships only the compiled `dist` — it has **no** `tsx`
+> or `scripts/`. Seed (and bench) therefore run from a one-off **build-stage** container
+> (the `migrate` service uses `target: build`, which carries all dev deps + `scripts/`).
+> Pass the DB URLs explicitly since the `migrate` service env only defines `DATABASE_URL`.
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml \
-  exec api node node_modules/tsx/dist/cli.mjs scripts/seed.ts
-# SEED_PLAYERS is read from the env. 1M takes a few minutes.
+COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+$COMPOSE run --rm --no-deps \
+  -e SEED_PLAYERS=1000000 \
+  -e DATABASE_URL="postgresql://lb:${POSTGRES_PASSWORD}@postgres:5432/leaderboard" \
+  -e REDIS_URL=redis://redis:6379 \
+  -e MONGO_URL=mongodb://mongo:27017/leaderboard \
+  migrate node node_modules/tsx/dist/cli.mjs scripts/seed.ts
+# 1M takes a few minutes. (Use the values from infrastructure/.env for the secrets.)
 ```
 
 ## 6. Verify
@@ -95,9 +109,16 @@ Use the demo controls (admin key) to start the simulator and end the week.
 ## 7. Benchmark on the VPS (optional, for the README numbers)
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml \
-  exec api node node_modules/tsx/dist/cli.mjs scripts/bench.ts
-# writes BENCHMARKS.md with 1M-scale p50/p95/p99 + autocannon RPS
+COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+$COMPOSE run --rm --no-deps \
+  -e BENCH_URL=http://api:3000 \
+  -e JWT_SECRET="${JWT_SECRET}" \
+  -e DATABASE_URL="postgresql://lb:${POSTGRES_PASSWORD}@postgres:5432/leaderboard" \
+  -e REDIS_URL=redis://redis:6379 \
+  -e MONGO_URL=mongodb://mongo:27017/leaderboard \
+  migrate node node_modules/tsx/dist/cli.mjs scripts/bench.ts
+# Prints p50/p95/p99 + autocannon RPS. JWT_SECRET must match the API's so the
+# signed bench token is accepted. See BENCHMARKS.md for recorded 1M/2M results.
 ```
 
 ## 8. Realtime across replicas (optional)
