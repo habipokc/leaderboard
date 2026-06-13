@@ -6,7 +6,7 @@ import { useSelectStore } from "../store/select";
 import type { LeaderboardRow } from "../lib/types";
 import { PlayerRow } from "./PlayerRow";
 
-const ROW_HEIGHT = 60;
+const ROW_HEIGHT = 46;
 
 function Skeleton() {
   return (

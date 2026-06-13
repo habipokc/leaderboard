@@ -13,7 +13,7 @@ export function PlayerRow({ row, onSelect }: PlayerRowProps) {
     <button
       type="button"
       onClick={() => onSelect?.(row)}
-      className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
+      className={`flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-left transition-colors ${
         row.isMe
           ? "bg-indigo-500/15 ring-1 ring-indigo-400/40 hover:bg-indigo-500/20"
           : "hover:bg-slate-800/60"
@@ -21,7 +21,7 @@ export function PlayerRow({ row, onSelect }: PlayerRowProps) {
     >
       <RankBadge rank={row.rank} />
       <span
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white"
         style={{ backgroundColor: avatarColor(row.playerId) }}
         aria-hidden
       >
