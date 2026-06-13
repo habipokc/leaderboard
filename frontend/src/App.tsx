@@ -20,8 +20,8 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      {/* Geniş, büyük ekranda sabit pano (sayfa kaymaz); tablet/mobilde normal akışa düşer. */}
-      <div className="mx-auto flex w-full max-w-[1700px] flex-col px-4 py-5 sm:px-6 lg:h-screen lg:overflow-hidden lg:py-6">
+      {/* Geniş kapsayıcı; iki kolon ~40/60. Kutular sabit yükseklikte (top100 = me-box'ın 2 katı). */}
+      <div className="mx-auto flex w-full max-w-[1700px] flex-col px-4 py-5 sm:px-6 lg:py-6">
         <header className="mb-5 shrink-0 space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -55,23 +55,23 @@ export default function App() {
         </header>
 
         {hasPlayer ? (
-          <div className="grid min-h-0 flex-1 gap-6 lg:grid-cols-[minmax(340px,2fr)_3fr]">
+          <div className="grid gap-6 lg:grid-cols-[minmax(340px,2fr)_3fr] lg:items-start">
             {/* Sol: clicker sütunu */}
-            <div className="flex min-h-0 flex-col gap-5">
+            <div className="flex flex-col gap-5">
               <Podium />
               <PoolBar />
-              <div className="flex flex-1 items-center justify-center">
+              <div className="flex items-center justify-center py-2">
                 <EarnButton />
               </div>
               <MyStatusCard />
             </div>
-            {/* Sağ: tablo panosu (içten kaydırma) */}
-            <div className="min-h-0">
+            {/* Sağ: tablo panosu (kutular içten kaydırma) */}
+            <div>
               <Leaderboard />
             </div>
           </div>
         ) : (
-          <main className="flex-1">
+          <main>
             <Leaderboard />
           </main>
         )}

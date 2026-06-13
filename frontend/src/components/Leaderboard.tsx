@@ -7,19 +7,20 @@ import type { LeaderboardRow } from "../lib/types";
 import { PlayerRow } from "./PlayerRow";
 
 const ROW_HEIGHT = 46;
+const TOP_VISIBLE = 10; // İlk 100 kutusunda aynı anda görünen satır sayısı (scroll ile devamı)
 
 function Skeleton() {
   return (
     <div className="space-y-2 p-3">
-      {Array.from({ length: 10 }).map((_, i) => (
-        <div key={i} className="h-14 animate-pulse rounded-xl bg-slate-800/50" />
+      {Array.from({ length: 8 }).map((_, i) => (
+        <div key={i} className="h-10 animate-pulse rounded-xl bg-slate-800/50" />
       ))}
     </div>
   );
 }
 
-// Sağ pano: üstte içten-kaydırmalı "İlk 100" kutusu (aynı anda ~10 satır, sayfa kaymaz),
-// altında sabit "senin bölgen" kutusu (biz dahil 5 satır). Satıra tıklama birleşik onaya gider.
+// Sağ pano: üstte içten-kaydırmalı "İlk 100" kutusu (HER ZAMAN 10 satır görünür, scroll ile
+// 11,12… devam) ve altında onun yarısı boyutunda sabit "senin bölgen" kutusu (biz dahil 5 satır).
 export function Leaderboard() {
   const playerId = useAuthStore((s) => s.player?.id);
   const top = useTop100();
@@ -75,10 +76,10 @@ export function Leaderboard() {
         })();
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
-      {/* İlk 100 — içten kaydırma, aynı anda ~10 satır görünür */}
-      <section className="flex min-h-0 flex-1 flex-col rounded-2xl bg-slate-900/40 ring-1 ring-slate-800">
-        <h2 className="shrink-0 px-4 py-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
+    <div className="flex flex-col gap-4">
+      {/* İlk 100 — sabit 10-satır yüksekliği, içten kaydırma (senin bölgen kutusunun 2 katı) */}
+      <section className="flex flex-col rounded-2xl bg-slate-900/40 ring-1 ring-slate-800">
+        <h2 className="shrink-0 px-4 py-2.5 text-sm font-semibold uppercase tracking-wide text-slate-400">
           İlk 100 · canlı
         </h2>
         {rows.length === 0 ? (
@@ -88,7 +89,8 @@ export function Leaderboard() {
         ) : (
           <div
             ref={scrollRef}
-            className="min-h-0 max-h-[58vh] flex-1 overflow-y-auto px-2 pb-2 lg:max-h-none"
+            className="overflow-y-auto px-2 pb-2"
+            style={{ height: TOP_VISIBLE * ROW_HEIGHT }}
           >
             <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
               {virtualizer.getVirtualItems().map((vi) => (
@@ -111,9 +113,9 @@ export function Leaderboard() {
         )}
       </section>
 
-      {/* Senin bölgen — sabit 5 satır (biz dahil), kaymaz */}
+      {/* Senin bölgen — sabit 5 satır (biz dahil), kaymaz; İlk 100'ün yarısı boyutunda */}
       <section className="shrink-0 rounded-2xl bg-slate-900/40 ring-1 ring-slate-800">
-        <h2 className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <h2 className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
           senin bölgen
         </h2>
         <div className="space-y-1 px-2 pb-2">
