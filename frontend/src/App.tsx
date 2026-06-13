@@ -4,9 +4,9 @@ import { PoolBar } from "./components/PoolBar";
 import { Podium } from "./components/Podium";
 import { Leaderboard } from "./components/Leaderboard";
 import { EarnButton } from "./components/EarnButton";
+import { MyStatusCard } from "./components/MyStatusCard";
 import { RewardsModal } from "./components/RewardsModal";
 import { DemoControls } from "./components/DemoControls";
-import { StickyRankBar } from "./components/StickyRankBar";
 import { useAuthStore } from "./store/auth";
 import { useRealtimeStore } from "./store/realtime";
 import { useRealtimeSync } from "./hooks/useRealtime";
@@ -19,7 +19,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      <div className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
+      <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
         <header className="mb-8 space-y-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -47,26 +47,32 @@ export default function App() {
           </div>
 
           <PlayAsBar />
-          {hasPlayer && (
-            <>
-              <PoolBar />
-              <div className="flex justify-end">
-                <EarnButton />
-              </div>
-              <Podium />
-            </>
-          )}
         </header>
 
-        <main>
-          <Leaderboard />
-        </main>
+        {hasPlayer ? (
+          <div className="grid gap-6 lg:grid-cols-[minmax(300px,380px)_1fr]">
+            <div className="space-y-6">
+              <Podium />
+              <PoolBar />
+              <div className="flex justify-center py-2">
+                <EarnButton />
+              </div>
+              <MyStatusCard />
+            </div>
+            <main>
+              <Leaderboard />
+            </main>
+          </div>
+        ) : (
+          <main>
+            <Leaderboard />
+          </main>
+        )}
 
         <DemoControls />
       </div>
 
       <RewardsModal open={rewardsOpen} onClose={() => setRewardsOpen(false)} />
-      {hasPlayer && <StickyRankBar />}
     </div>
   );
 }

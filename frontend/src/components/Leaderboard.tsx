@@ -1,11 +1,12 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useMe, useTop100 } from "../hooks/useLeaderboard";
+import { useMe, usePlayAs, useTop100 } from "../hooks/useLeaderboard";
 import { useAuthStore } from "../store/auth";
 import type { LeaderboardRow } from "../lib/types";
 import { PlayerRow } from "./PlayerRow";
 
 const ROW_HEIGHT = 60;
+const DEFAULT_VISIBLE = 25;
 
 function Skeleton() {
   return (
@@ -21,6 +22,8 @@ export function Leaderboard() {
   const playerId = useAuthStore((s) => s.player?.id);
   const top = useTop100();
   const me = useMe();
+  const playAs = usePlayAs();
+  const [expanded, setExpanded] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const meRef = useRef<HTMLDivElement>(null);
 
@@ -29,8 +32,10 @@ export function Leaderboard() {
     isMe: r.playerId === playerId,
   }));
 
-  // Top100 yalnızca 100 satır olsa da sanal liste kriteri (DoD): büyük listelerde
-  // de donmadan kayması için yalnızca görünür satırlar DOM'a basılır.
+  // Satıra tıklayınca o oyuncuya bürün — ULID'leri elle bulma derdi biter.
+  const selectRow = (row: LeaderboardRow) => playAs.mutate(row.playerId);
+
+  // Genişletilmiş görünümde 100 satırı sanal listele (DoD: büyük listede donmadan kayma).
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
@@ -81,7 +86,7 @@ export function Leaderboard() {
         <p className="rounded-2xl bg-slate-800/40 px-5 py-10 text-center text-slate-400">
           Henüz skor yok. Simülatörü aç ya da "Coin kazan" ile ilk puanı sen üret.
         </p>
-      ) : (
+      ) : expanded ? (
         <div ref={scrollRef} className="max-h-[60vh] overflow-y-auto">
           <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
             {virtualizer.getVirtualItems().map((vi) => (
@@ -96,11 +101,27 @@ export function Leaderboard() {
                   transform: `translateY(${vi.start}px)`,
                 }}
               >
-                <PlayerRow row={rows[vi.index]} />
+                <PlayerRow row={rows[vi.index]} onSelect={selectRow} />
               </div>
             ))}
           </div>
         </div>
+      ) : (
+        <div className="space-y-1">
+          {rows.slice(0, DEFAULT_VISIBLE).map((row) => (
+            <PlayerRow key={row.playerId} row={row} onSelect={selectRow} />
+          ))}
+        </div>
+      )}
+
+      {rows.length > DEFAULT_VISIBLE && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="w-full rounded-lg border border-slate-700 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800"
+        >
+          {expanded ? "▲ İlk 25'e dön" : `▼ Tümü (${rows.length})`}
+        </button>
       )}
 
       {!meInTop && meWindow.length > 0 && (
@@ -113,7 +134,7 @@ export function Leaderboard() {
             <span className="h-px flex-1 bg-slate-700" />
           </div>
           {meWindow.map((row) => (
-            <PlayerRow key={row.playerId} row={row} />
+            <PlayerRow key={row.playerId} row={row} onSelect={selectRow} />
           ))}
         </div>
       )}
