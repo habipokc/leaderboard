@@ -5,8 +5,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# DOMAIN ve CERTBOT_EMAIL .env'den
-set -a; . ./.env; set +a
+# DOMAIN ve CERTBOT_EMAIL .env'den — dosyayı source ETME: cron gibi boşluklu değerleri
+# bash komut sanır (set -e ile abort). compose gibi literal oku: yalnız iki değeri çek.
+DOMAIN=$(grep -E '^DOMAIN=' .env | cut -d= -f2-)
+CERTBOT_EMAIL=$(grep -E '^CERTBOT_EMAIL=' .env | cut -d= -f2-)
 : "${DOMAIN:?infrastructure/.env içinde DOMAIN tanımlı olmalı}"
 : "${CERTBOT_EMAIL:?infrastructure/.env içinde CERTBOT_EMAIL tanımlı olmalı}"
 
