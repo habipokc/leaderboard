@@ -1,16 +1,16 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useMe, usePlayAs, useTop100 } from "../hooks/useLeaderboard";
+import { useMe, useTop100 } from "../hooks/useLeaderboard";
 import { useAuthStore } from "../store/auth";
+import { useSelectStore } from "../store/select";
 import type { LeaderboardRow } from "../lib/types";
 import { PlayerRow } from "./PlayerRow";
 
 const ROW_HEIGHT = 60;
-const DEFAULT_VISIBLE = 25;
 
 function Skeleton() {
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 p-3">
       {Array.from({ length: 10 }).map((_, i) => (
         <div key={i} className="h-14 animate-pulse rounded-xl bg-slate-800/50" />
       ))}
@@ -18,24 +18,24 @@ function Skeleton() {
   );
 }
 
+// Sağ pano: üstte içten-kaydırmalı "İlk 100" kutusu (aynı anda ~10 satır, sayfa kaymaz),
+// altında sabit "senin bölgen" kutusu (biz dahil 5 satır). Satıra tıklama birleşik onaya gider.
 export function Leaderboard() {
   const playerId = useAuthStore((s) => s.player?.id);
   const top = useTop100();
   const me = useMe();
-  const playAs = usePlayAs();
-  const [expanded, setExpanded] = useState(false);
+  const request = useSelectStore((s) => s.request);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const meRef = useRef<HTMLDivElement>(null);
 
   const rows: LeaderboardRow[] = (top.data ?? []).map((r) => ({
     ...r,
     isMe: r.playerId === playerId,
   }));
 
-  // Satıra tıklayınca o oyuncuya bürün — ULID'leri elle bulma derdi biter.
-  const selectRow = (row: LeaderboardRow) => playAs.mutate(row.playerId);
+  const selectRow = (row: LeaderboardRow) =>
+    request({ label: row.username, playerId: row.playerId });
 
-  // Genişletilmiş görünümde 100 satırı sanal listele (DoD: büyük listede donmadan kayma).
+  // 100 satırı sanal listele — kutu içinde donmadan kayar (DoD).
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
@@ -61,83 +61,71 @@ export function Leaderboard() {
 
   if (top.isLoading || !top.data) return <Skeleton />;
 
-  const meInTop = me.data?.inTop100 ?? rows.some((r) => r.isMe);
-  const meWindow = me.data?.window ?? [];
-  const scrollToMe = () => meRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  // me-box: top100 dışındaysa backend window'u; içindeyse top100'den ±2 dilim
+  // (her durumda biz dahil 5 satır, liste hiç kaymaz).
+  const backendWindow = me.data?.window ?? [];
+  const meRows: LeaderboardRow[] =
+    backendWindow.length > 0
+      ? backendWindow.map((r) => ({ ...r, isMe: r.playerId === playerId }))
+      : (() => {
+          const idx = rows.findIndex((r) => r.isMe);
+          if (idx === -1) return [];
+          const start = Math.max(0, Math.min(idx - 2, Math.max(0, rows.length - 5)));
+          return rows.slice(start, start + 5);
+        })();
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+    <div className="flex h-full min-h-0 flex-col gap-4">
+      {/* İlk 100 — içten kaydırma, aynı anda ~10 satır görünür */}
+      <section className="flex min-h-0 flex-1 flex-col rounded-2xl bg-slate-900/40 ring-1 ring-slate-800">
+        <h2 className="shrink-0 px-4 py-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
           İlk 100 · canlı
         </h2>
-        {!meInTop && me.data?.rank && (
-          <button
-            type="button"
-            onClick={scrollToMe}
-            className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-indigo-300 ring-1 ring-slate-700 hover:bg-slate-700"
+        {rows.length === 0 ? (
+          <p className="px-5 py-10 text-center text-slate-400">
+            Henüz skor yok. Demo kontrollerinden simülatörü aç ya da "Coin kazan" ile ilk puanı üret.
+          </p>
+        ) : (
+          <div
+            ref={scrollRef}
+            className="min-h-0 max-h-[58vh] flex-1 overflow-y-auto px-2 pb-2 lg:max-h-none"
           >
-            Bana git · #{me.data.rank}
-          </button>
+            <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
+              {virtualizer.getVirtualItems().map((vi) => (
+                <div
+                  key={rows[vi.index].playerId}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: "100%",
+                    height: ROW_HEIGHT,
+                    transform: `translateY(${vi.start}px)`,
+                  }}
+                >
+                  <PlayerRow row={rows[vi.index]} onSelect={selectRow} />
+                </div>
+              ))}
+            </div>
+          </div>
         )}
-      </div>
+      </section>
 
-      {rows.length === 0 ? (
-        <p className="rounded-2xl bg-slate-800/40 px-5 py-10 text-center text-slate-400">
-          Henüz skor yok. Simülatörü aç ya da "Coin kazan" ile ilk puanı sen üret.
-        </p>
-      ) : expanded ? (
-        <div ref={scrollRef} className="max-h-[60vh] overflow-y-auto">
-          <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
-            {virtualizer.getVirtualItems().map((vi) => (
-              <div
-                key={rows[vi.index].playerId}
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  width: "100%",
-                  height: ROW_HEIGHT,
-                  transform: `translateY(${vi.start}px)`,
-                }}
-              >
-                <PlayerRow row={rows[vi.index]} onSelect={selectRow} />
-              </div>
-            ))}
-          </div>
+      {/* Senin bölgen — sabit 5 satır (biz dahil), kaymaz */}
+      <section className="shrink-0 rounded-2xl bg-slate-900/40 ring-1 ring-slate-800">
+        <h2 className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          senin bölgen
+        </h2>
+        <div className="space-y-1 px-2 pb-2">
+          {meRows.length === 0 ? (
+            <p className="px-3 py-6 text-center text-sm text-slate-500">
+              Skorun yok — "Coin kazan" ile başla, sıraya gir.
+            </p>
+          ) : (
+            meRows.map((row) => <PlayerRow key={row.playerId} row={row} onSelect={selectRow} />)
+          )}
         </div>
-      ) : (
-        <div className="space-y-1">
-          {rows.slice(0, DEFAULT_VISIBLE).map((row) => (
-            <PlayerRow key={row.playerId} row={row} onSelect={selectRow} />
-          ))}
-        </div>
-      )}
-
-      {rows.length > DEFAULT_VISIBLE && (
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          className="w-full rounded-lg border border-slate-700 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800"
-        >
-          {expanded ? "▲ İlk 25'e dön" : `▼ Tümü (${rows.length})`}
-        </button>
-      )}
-
-      {!meInTop && meWindow.length > 0 && (
-        <div ref={meRef} className="space-y-1 pt-2">
-          <div className="flex items-center gap-3 px-1 py-1">
-            <span className="h-px flex-1 bg-slate-700" />
-            <span className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              senin bölgen
-            </span>
-            <span className="h-px flex-1 bg-slate-700" />
-          </div>
-          {meWindow.map((row) => (
-            <PlayerRow key={row.playerId} row={row} onSelect={selectRow} />
-          ))}
-        </div>
-      )}
+      </section>
     </div>
   );
 }

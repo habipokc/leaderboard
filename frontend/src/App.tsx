@@ -7,6 +7,7 @@ import { EarnButton } from "./components/EarnButton";
 import { MyStatusCard } from "./components/MyStatusCard";
 import { RewardsModal } from "./components/RewardsModal";
 import { DemoControls } from "./components/DemoControls";
+import { SelectConfirm } from "./components/SelectConfirm";
 import { useAuthStore } from "./store/auth";
 import { useRealtimeStore } from "./store/realtime";
 import { useRealtimeSync } from "./hooks/useRealtime";
@@ -19,9 +20,10 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
-        <header className="mb-8 space-y-6">
-          <div className="flex items-center justify-between">
+      {/* Geniş, büyük ekranda sabit pano (sayfa kaymaz); tablet/mobilde normal akışa düşer. */}
+      <div className="mx-auto flex w-full max-w-[1700px] flex-col px-4 py-5 sm:px-6 lg:h-screen lg:overflow-hidden lg:py-6">
+        <header className="mb-5 shrink-0 space-y-4">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="text-xl">🏆</span>
               <h1 className="text-lg font-bold tracking-tight">Panteon Leaderboard</h1>
@@ -37,41 +39,45 @@ export default function App() {
                 {connected ? "CANLI" : "POLL"}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => setRewardsOpen(true)}
-              className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
-            >
-              Geçen hafta
-            </button>
+            <div className="flex items-center gap-2">
+              <DemoControls />
+              <button
+                type="button"
+                onClick={() => setRewardsOpen(true)}
+                className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
+              >
+                Geçen hafta
+              </button>
+            </div>
           </div>
 
           <PlayAsBar />
         </header>
 
         {hasPlayer ? (
-          <div className="grid gap-6 lg:grid-cols-[minmax(300px,380px)_1fr]">
-            <div className="space-y-6">
+          <div className="grid min-h-0 flex-1 gap-6 lg:grid-cols-[minmax(340px,2fr)_3fr]">
+            {/* Sol: clicker sütunu */}
+            <div className="flex min-h-0 flex-col gap-5">
               <Podium />
               <PoolBar />
-              <div className="flex justify-center py-2">
+              <div className="flex flex-1 items-center justify-center">
                 <EarnButton />
               </div>
               <MyStatusCard />
             </div>
-            <main>
+            {/* Sağ: tablo panosu (içten kaydırma) */}
+            <div className="min-h-0">
               <Leaderboard />
-            </main>
+            </div>
           </div>
         ) : (
-          <main>
+          <main className="flex-1">
             <Leaderboard />
           </main>
         )}
-
-        <DemoControls />
       </div>
 
+      <SelectConfirm />
       <RewardsModal open={rewardsOpen} onClose={() => setRewardsOpen(false)} />
     </div>
   );

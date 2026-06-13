@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { usePlayAs } from "../hooks/useLeaderboard";
 import { useAuthStore } from "../store/auth";
+import { useSelectStore } from "../store/select";
 import { fetchDemoSamples } from "../lib/api";
 import { avatarColor, countryFlag, initials } from "../lib/format";
 
-// Play-as kontrol çubuğu: demo kısayolları + rastgele oyuncu / ID ile giriş + aktif oyuncu rozeti.
+// Play-as kontrol çubuğu: demo kısayolları + rastgele / ID ile giriş + aktif oyuncu rozeti.
+// Hiçbir seçim anında uygulanmaz — hepsi birleşik onay (SelectConfirm) için request() çağırır.
 export function PlayAsBar() {
   const player = useAuthStore((s) => s.player);
-  const playAs = usePlayAs();
+  const request = useSelectStore((s) => s.request);
   const [id, setId] = useState("");
 
   // Kürate demo profilleri: jüri her UI durumunu tek tıkla görsün (şansa bırakma).
@@ -27,7 +28,7 @@ export function PlayAsBar() {
   const submitId = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = id.trim();
-    if (trimmed) playAs.mutate(trimmed);
+    if (trimmed) request({ label: trimmed, playerId: trimmed });
   };
 
   return (
@@ -39,9 +40,8 @@ export function PlayAsBar() {
             <button
               key={s.label}
               type="button"
-              onClick={() => playAs.mutate(s.id!)}
-              disabled={playAs.isPending}
-              className="rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-indigo-400 hover:bg-slate-800 disabled:opacity-40"
+              onClick={() => request({ label: s.label, playerId: s.id! })}
+              className="rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-indigo-400 hover:bg-slate-800"
             >
               {s.label}
             </button>
@@ -50,11 +50,10 @@ export function PlayAsBar() {
       <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => playAs.mutate(undefined)}
-          disabled={playAs.isPending}
-          className="rounded-lg bg-indigo-500 px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-400 disabled:opacity-50"
+          onClick={() => request({ label: "Rastgele oyuncu" })}
+          className="rounded-lg bg-indigo-500 px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-400"
         >
-          {playAs.isPending ? "…" : "Rastgele oyuncu"}
+          Rastgele oyuncu
         </button>
         <form onSubmit={submitId} className="flex items-center gap-2">
           <input
@@ -65,7 +64,7 @@ export function PlayAsBar() {
           />
           <button
             type="submit"
-            disabled={playAs.isPending || !id.trim()}
+            disabled={!id.trim()}
             className="rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-800 disabled:opacity-40"
           >
             Gir
