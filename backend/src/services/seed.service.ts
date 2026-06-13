@@ -11,8 +11,26 @@ import { setSimConfig } from "./simulator.service.js";
 // Son `unranked` oyuncu (en yeni kayıtlar) bilerek SKORSUZ bırakılır → "Skorsuz" demo
 // profili çalışır ve o oyuncuyla kazanmaya başlayınca en dipten (~99k) yükseliş görülür.
 const COUNTRIES = [
-  "TR", "US", "DE", "FR", "GB", "ES", "IT", "NL", "BR", "JP",
-  "KR", "IN", "RU", "CA", "AU", "SE", "PL", "MX", "AR", "NG",
+  "TR",
+  "US",
+  "DE",
+  "FR",
+  "GB",
+  "ES",
+  "IT",
+  "NL",
+  "BR",
+  "JP",
+  "KR",
+  "IN",
+  "RU",
+  "CA",
+  "AU",
+  "SE",
+  "PL",
+  "MX",
+  "AR",
+  "NG",
 ];
 const CHUNK = 5_000;
 const ulid = monotonicFactory();
