@@ -58,9 +58,16 @@ services:
       - "443:443"
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN}
-    # Resmi entrypoint template'i render eder, sonra bu komut exec edilir. 6 saatte bir
-    # nginx reload → certbot'un yenilediği sertifikalar canlıya alınır (restart gerekmez).
-    command: ["sh", "-c", "while :; do sleep 6h; nginx -s reload; done & nginx -g 'daemon off;'"]
+    # Komut "nginx" ile başlamadığı için resmi entrypoint envsubst'i ATLAR; bu yüzden
+    # template'i burada elle render ediyoruz (yalnız $DOMAIN; $host/$uri korunur). Sonra
+    # 6 saatte bir nginx reload → certbot'un yenilediği sertifikalar restart'sız canlıya alınır.
+    command:
+      - sh
+      - -c
+      - |
+        envsubst '$$DOMAIN' < /etc/nginx/templates/default.conf.template > /etc/nginx/conf.d/default.conf
+        while :; do sleep 6h; nginx -s reload; done &
+        exec nginx -g 'daemon off;'
     volumes:
       # Template başlangıçta envsubst ile render edilir → /etc/nginx/conf.d/default.conf
       - ./nginx.prod.conf.template:/etc/nginx/templates/default.conf.template:ro
