@@ -3,11 +3,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { adminEndWeek, adminReset, adminSim } from "../lib/api";
 import { useAuthStore } from "../store/auth";
 
-// Jüri demo paneli: header'daki butondan açılan modal. Admin-key ile simülatörü aç/kapat,
-// haftayı bitir ve tüm durumu sıfırla. Anahtar localStorage'da tutulur.
+// Jüri demo paneli: header'daki butondan açılan modal. Admin-key ile simülatörü aç/kapat
+// (tek toggle), haftayı bitir ve tüm durumu sıfırla. Anahtar localStorage'da tutulur.
 export function DemoControls() {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [simOn, setSimOn] = useState(false);
+  const [simRate, setSimRate] = useState(50);
   const [key, setKey] = useState(() => localStorage.getItem("lb-admin-key") ?? "");
   const [msg, setMsg] = useState<string | null>(null);
   const queryClient = useQueryClient();
@@ -17,9 +19,14 @@ export function DemoControls() {
     localStorage.setItem("lb-admin-key", v);
   };
 
+  // Tek buton: açıksa kapat, kapalıysa aç.
   const sim = useMutation({
-    mutationFn: (action: "start" | "stop") => adminSim(key, action),
-    onSuccess: (r) => setMsg(r.enabled ? `Simülatör açık (${r.rate}/sn)` : "Simülatör kapalı"),
+    mutationFn: () => adminSim(key, simOn ? "stop" : "start"),
+    onSuccess: (r) => {
+      setSimOn(r.enabled);
+      setSimRate(r.rate);
+      setMsg(null);
+    },
     onError: () => setMsg("Hata — admin anahtarı yanlış olabilir"),
   });
 
@@ -36,6 +43,7 @@ export function DemoControls() {
       useAuthStore.getState().clear();
       queryClient.clear();
       setConfirming(false);
+      setSimOn(false); // backend reset'te simülatörü de kapatır
       setMsg(`Sıfırlandı — temiz ${r.players.toLocaleString("tr-TR")} oyuncu. Bir oyuncu seç.`);
     },
     onError: () => setMsg("Sıfırlama hatası — admin anahtarı yanlış olabilir"),
@@ -93,18 +101,12 @@ export function DemoControls() {
               <button
                 type="button"
                 disabled={!key || busy}
-                onClick={() => sim.mutate("start")}
-                className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-40"
+                onClick={() => sim.mutate()}
+                className={`rounded-lg px-3 py-2 text-sm font-medium text-white disabled:opacity-40 ${
+                  simOn ? "bg-rose-600 hover:bg-rose-500" : "bg-emerald-600 hover:bg-emerald-500"
+                }`}
               >
-                Simülatörü aç
-              </button>
-              <button
-                type="button"
-                disabled={!key || busy}
-                onClick={() => sim.mutate("stop")}
-                className="rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-40"
-              >
-                Kapat
+                {sim.isPending ? "…" : simOn ? "Simülatörü kapat" : "Simülatörü aç"}
               </button>
               <button
                 type="button"
@@ -115,6 +117,14 @@ export function DemoControls() {
                 Haftayı bitir
               </button>
             </div>
+
+            {simOn && (
+              <p className="mt-3 flex items-center gap-2 rounded-lg bg-emerald-950/30 px-3 py-2 text-xs text-emerald-200 ring-1 ring-emerald-800/40">
+                <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                Simülatör açık — şu anda saniyede ~{simRate} sahte kazanç üretiliyor, tablo canlı
+                oynuyor.
+              </p>
+            )}
 
             {/* Tehlikeli: tam sıfırlama — iki adımlı onay */}
             <div className="mt-4 border-t border-slate-800 pt-4">

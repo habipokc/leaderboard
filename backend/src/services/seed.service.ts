@@ -3,6 +3,7 @@ import { getPrisma } from "../lib/prisma.js";
 import { getRedis } from "../lib/redis.js";
 import { lbKey, poolKey, weekId } from "../lib/week.js";
 import { CURRENT_WEEK_KEY } from "../lib/current-week.js";
+import { getMongo } from "../lib/mongo.js";
 import { setSimConfig } from "./simulator.service.js";
 
 // Tam durum sıfırlama + seed: oyuncu/wallet/reward/hafta tablolarını ve leaderboard
@@ -47,6 +48,16 @@ export async function seedDatabase(
     CURRENT_WEEK_KEY,
   ];
   if (staleKeys.length > 0) await redis.del(...staleKeys);
+
+  // Mongo: bayat snapshot/log temizliği. Snapshot-first idempotency aynı hafta-id için var
+  // olan snapshot'ı yeniden kullandığından, sıfırlamazsak eski (silinmiş) oyuncular dağıtımda
+  // FK ihlaline yol açar. Bu yüzden haftalık snapshot + earn/alert logları da sıfırlanır.
+  const mongo = await getMongo();
+  await Promise.all([
+    mongo.collection("weekly_snapshots").deleteMany({}),
+    mongo.collection("earn_events").deleteMany({}),
+    mongo.collection("ops_alerts").deleteMany({}),
+  ]);
 
   await prisma.week.create({ data: { id: week, status: "active" } });
 
