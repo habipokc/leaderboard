@@ -92,4 +92,10 @@ export function adminSim(
   return adminRequest(`/admin/sim/${action}`, adminKey, action === "start" && rate ? { rate } : {});
 }
 
+export function adminReset(
+  adminKey: string,
+): Promise<{ ok: boolean; players: number; unranked: number; week: string; poolKurus: string }> {
+  return adminRequest("/admin/reset", adminKey);
+}
+
 export { ApiError };

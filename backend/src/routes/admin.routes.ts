@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ulid } from "ulid";
 import { getDistributionQueue } from "../lib/queue.js";
 import { setSimConfig } from "../services/simulator.service.js";
+import { seedDatabase } from "../services/seed.service.js";
 
 export const adminRoutes = Router();
 
@@ -39,6 +40,17 @@ adminRoutes.post("/sim/stop", async (_req, res, next) => {
   try {
     const config = await setSimConfig(false);
     res.json({ ok: true, ...config });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Tam durum sıfırlama: tüm oyuncu/wallet/reward/hafta verisini siler ve temiz 100k
+// hafta seed'ler (son ~1000 oyuncu skorsuz). Senkron çalışır (~25sn), sonucu döner.
+adminRoutes.post("/reset", async (_req, res, next) => {
+  try {
+    const result = await seedDatabase();
+    res.json({ ok: true, ...result });
   } catch (err) {
     next(err);
   }

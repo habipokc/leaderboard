@@ -1,1 +1,17 @@
 @import "tailwindcss";
+
+/* Earn clicker "+N" pop: rises and fades, then the element is unmounted from React. */
+@keyframes coin-pop {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -48px) scale(1.1);
+  }
+}
+
+.animate-coin-pop {
+  animation: coin-pop 0.7s ease-out forwards;
+}

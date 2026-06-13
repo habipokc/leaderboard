@@ -36,9 +36,12 @@ export function useTop100() {
 
 export function useMe() {
   const token = useAuthStore((s) => s.token);
+  // Oyuncu kimliğini anahtara koy: play-as ile geçişte queryKey değişir → eski token
+  // closure'ıyla yarışmadan, yeni token'la anında taze çeker ("senin bölgen" gecikmesi biter).
+  const playerId = useAuthStore((s) => s.player?.id);
   const refetchInterval = useLiveInterval();
   return useQuery({
-    queryKey: ["me"],
+    queryKey: ["me", playerId],
     queryFn: () => fetchMe(token!),
     enabled: !!token,
     refetchInterval,
