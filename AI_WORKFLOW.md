@@ -67,6 +67,19 @@ These are the moments where blindly accepting AI output would have shipped a bug
    and multi-instance fan-out. Proven with a two-process test: an earn on instance 1 reaches a
    client on instance 2 in ~33ms.
 
+7. **Adversarial self-review before submission.** I had the AI re-read the finished project as a
+   skeptical senior reviewer scoring it against the case brief, with instructions to flag gaps,
+   not to praise. It surfaced real issues that I then fixed: (a) the reward *split* still used
+   floating-point arithmetic (`pool * 0.20`) even though storage was integer — contradicting the
+   "no float in money" claim, so I rewrote `calculateRewards` to pure `BigInt` end-to-end (exact
+   for any pool size, with a `> 2^53` regression test); (b) no rate limiting or security headers
+   on a public API — added `helmet` + per-IP `express-rate-limit` behind `trust proxy`; (c) the
+   healthcheck was shallow (`{status:"ok"}` even if a DB was down) — split it into a shallow
+   *liveness* probe (for the container) and a deep `/api/health/ready` *readiness* probe that
+   pings Redis/Postgres/Mongo; (d) the backend had 39 tests but the frontend had none — added a
+   `vitest` + Testing Library suite. The lesson: AI is most useful not just for writing code but
+   for *critiquing* it — provided you point it at the spec and tell it to be adversarial.
+
 ## 5. Process
 
 Plan → phase-by-phase implementation → a learning checkpoint after each phase (internalizing

@@ -27,6 +27,9 @@ and pool reset for the next week.
   "end the week now" trigger so the jury can watch the full lifecycle in seconds.
 - **Virtualized UI** — `@tanstack/react-virtual` keeps the list smooth (the case's "scroll
   freeze" complaint answered directly).
+- **Hardened API** — `helmet` security headers + per-IP rate limiting (`express-rate-limit`
+  behind `trust proxy`), and a deep **readiness** probe (`/api/health/ready` pings
+  Redis/Postgres/Mongo) kept distinct from the shallow **liveness** check the container uses.
 
 ## Architecture
 
@@ -124,7 +127,11 @@ nginx + Let's Encrypt, resource limits, 1M seed + benchmark).
 | POST | `/api/score/earn` | JWT | Earn: `ZINCRBY` + pool `INCRBY` (kuruş) + async Mongo log + realtime publish |
 | POST | `/api/admin/end-week` | Admin key | Demo: end the week now → triggers distribution |
 | POST | `/api/admin/sim/{start,stop}` | Admin key | Toggle the traffic simulator |
-| GET | `/api/health` | — | Healthcheck |
+| GET | `/api/health` | — | Liveness (shallow — process up) |
+| GET | `/api/health/ready` | — | Readiness (deep — pings Redis/Postgres/Mongo, 503 if any down) |
+
+> The `/api/auth`, `/api/score`, `/api/leaderboard`, and `/api/pool` routes are rate-limited
+> per client IP; `helmet` sets security headers on every response.
 
 ## Weekly lifecycle (snapshot-first + idempotent)
 
@@ -162,7 +169,8 @@ replicas without `@socket.io/redis-adapter` — see the trade-off table above.
 ## Testing
 
 ```bash
-cd backend && pnpm test     # 31 tests: reward math, neighbor window, distribution idempotency, ...
+cd backend  && pnpm test    # 39 tests: reward math (BigInt), neighbor window, distribution idempotency, ...
+cd frontend && pnpm test    # 12 tests: format helpers + PlayerRow component (vitest + Testing Library)
 ```
 
 ## AI-assisted workflow
