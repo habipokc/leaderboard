@@ -4,34 +4,37 @@ export interface RewardEntry {
 }
 
 export interface RewardResult extends RewardEntry {
-  amount: number; // kuruş (D13)
+  amount: bigint; // kuruş (D13) — tam integer, float aritmetiği yok
 }
 
-const TOP3_PERCENT: readonly number[] = [0.2, 0.15, 0.1]; // rank1, rank2, rank3
-const TAIL_SHARE = 0.55; // 4..N arası paylaşılan oran
+const TOP3_PERCENT: readonly bigint[] = [20n, 15n, 10n]; // rank1, rank2, rank3 (yüzde)
+const TAIL_PERCENT = 55n; // 4..N arası paylaşılan oran (yüzde)
 
-export function calculateRewards(entries: RewardEntry[], poolKurus: number): RewardResult[] {
-  if (entries.length === 0 || poolKurus <= 0) {
-    return entries.map((e) => ({ ...e, amount: 0 }));
+// Tüm hesap BigInt ile yapılır: havuz Redis'te integer kuruş (D13), bölüşüm de integer
+// olmalı — `pool * 0.20` gibi float çarpımı yok. BigInt bölme zaten taban-yuvarlar (floor),
+// bilye artıkları aşağıda rank1'e foldlanır → Σamount === poolKurus garantisi (idempotency).
+export function calculateRewards(entries: RewardEntry[], poolKurus: bigint): RewardResult[] {
+  if (entries.length === 0 || poolKurus <= 0n) {
+    return entries.map((e) => ({ ...e, amount: 0n }));
   }
 
-  const n = entries.length;
-  const tailPool = Math.floor(poolKurus * TAIL_SHARE);
+  const n = BigInt(entries.length);
+  const tailPool = (poolKurus * TAIL_PERCENT) / 100n;
   const sumWeights = entries
     .filter((e) => e.rank > 3)
-    .reduce((sum, e) => sum + (n + 1 - e.rank), 0);
+    .reduce((sum, e) => sum + (n + 1n - BigInt(e.rank)), 0n);
 
   const results: RewardResult[] = entries.map((e) => {
     if (e.rank <= 3) {
-      return { ...e, amount: Math.floor(poolKurus * TOP3_PERCENT[e.rank - 1]) };
+      return { ...e, amount: (poolKurus * TOP3_PERCENT[e.rank - 1]) / 100n };
     }
-    const weight = n + 1 - e.rank;
-    const amount = sumWeights > 0 ? Math.floor((tailPool * weight) / sumWeights) : 0;
+    const weight = n + 1n - BigInt(e.rank);
+    const amount = sumWeights > 0n ? (tailPool * weight) / sumWeights : 0n;
     return { ...e, amount };
   });
 
   // Kuruş artığı 1.'ye eklenir → Σamount === poolKurus garantisi (idempotency'nin temeli)
-  const distributed = results.reduce((sum, r) => sum + r.amount, 0);
+  const distributed = results.reduce((sum, r) => sum + r.amount, 0n);
   const remainder = poolKurus - distributed;
   const rank1 = results.find((r) => r.rank === 1) ?? results[0];
   rank1.amount += remainder;

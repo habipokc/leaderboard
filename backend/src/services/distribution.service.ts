@@ -22,7 +22,7 @@ export interface DistributionResult {
 interface SnapshotDoc {
   week: string;
   top: { playerId: string; score: number; rank: number }[];
-  poolKurus: number;
+  poolKurus: string; // kuruş — BigInt güvenliği için string (D13; herhangi bir havuz boyutunda tam)
   snapshotAt: Date;
 }
 
@@ -56,7 +56,8 @@ export async function distributeWeek(weekOverride?: string): Promise<Distributio
   // 2. Fetch — biten haftanın top100 + havuzu
   const flat = await redis.zrevrange(lbKey(week), 0, 99, "WITHSCORES");
   const freshTop = parseZrevrange(flat, 0);
-  const freshPoolKurus = Number((await redis.get(poolKey(week))) ?? "0");
+  // Havuzu Redis string'inden doğrudan BigInt'e al → number'a indirip hassasiyet kaybetmeyiz.
+  const freshPoolKurus = BigInt((await redis.get(poolKey(week))) ?? "0");
 
   // 3. Snapshot-first — sunucu burada çökse bile sıralama Mongo'da güvende.
   // Retry'da $setOnInsert no-op kalır; hesaplama HER ZAMAN ilk snapshot'tan yapılır.
@@ -64,12 +65,20 @@ export async function distributeWeek(weekOverride?: string): Promise<Distributio
   const snapshots = db.collection<SnapshotDoc>("weekly_snapshots");
   await snapshots.updateOne(
     { week },
-    { $setOnInsert: { week, top: freshTop, poolKurus: freshPoolKurus, snapshotAt: new Date() } },
+    {
+      $setOnInsert: {
+        week,
+        top: freshTop,
+        poolKurus: freshPoolKurus.toString(),
+        snapshotAt: new Date(),
+      },
+    },
     { upsert: true },
   );
   const snapshot = await snapshots.findOne({ week });
   if (!snapshot) throw new Error(`snapshot missing after upsert for week ${week}`);
-  const { top, poolKurus } = snapshot;
+  const { top } = snapshot;
+  const poolKurus = BigInt(snapshot.poolKurus);
 
   // 4. Calculate — saf fonksiyon (Görev B, TDD)
   const rewards = calculateRewards(
@@ -85,25 +94,25 @@ export async function distributeWeek(weekOverride?: string): Promise<Distributio
         weekId: week,
         playerId: r.playerId,
         rank: r.rank,
-        amount: BigInt(r.amount),
+        amount: r.amount,
       })),
       skipDuplicates: true,
     });
 
     if (inserted.count > 0) {
       for (const r of rewards) {
-        if (r.amount === 0) continue;
+        if (r.amount === 0n) continue;
         await tx.wallet.upsert({
           where: { playerId: r.playerId },
-          create: { playerId: r.playerId, balance: BigInt(r.amount) },
-          update: { balance: { increment: BigInt(r.amount) } },
+          create: { playerId: r.playerId, balance: r.amount },
+          update: { balance: { increment: r.amount } },
         });
       }
     }
 
     await tx.week.update({
       where: { id: week },
-      data: { status: "completed", poolTotal: BigInt(poolKurus), distributedAt: new Date() },
+      data: { status: "completed", poolTotal: poolKurus, distributedAt: new Date() },
     });
     await tx.week.upsert({
       where: { id: nextId },

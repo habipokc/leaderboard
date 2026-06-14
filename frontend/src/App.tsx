@@ -14,7 +14,8 @@ import { useRealtimeSync } from "./hooks/useRealtime";
 
 export default function App() {
   const [rewardsOpen, setRewardsOpen] = useState(false);
-  const hasPlayer = useAuthStore((s) => !!s.player);
+  const playerId = useAuthStore((s) => s.player?.id);
+  const hasPlayer = !!playerId;
   const connected = useRealtimeStore((s) => s.connected);
   useRealtimeSync();
 
@@ -63,7 +64,7 @@ export default function App() {
               <div className="flex items-center justify-center py-2">
                 <EarnButton />
               </div>
-              <MyStatusCard />
+              <MyStatusCard key={playerId} />
             </div>
             {/* Sağ: tablo panosu (kutular içten kaydırma) */}
             <div>

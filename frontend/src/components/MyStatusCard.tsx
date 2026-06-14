@@ -15,12 +15,9 @@ export function MyStatusCard() {
   const prevRank = useRef<number | null>(null);
   const [trend, setTrend] = useState<"up" | "down" | null>(null);
 
-  // Oyuncu değişince geçmişi sıfırla — play-as sonrası sahte trend oku çıkmasın.
-  useEffect(() => {
-    prevRank.current = null;
-    setTrend(null);
-  }, [player?.id]);
-
+  // Trend yalnızca rank değişiminden türetilir. Oyuncu değişince App bu bileşeni
+  // key={playerId} ile remount eder → prevRank/trend doğal olarak sıfırlanır
+  // (play-as sonrası sahte ▲/▼ çıkmaz); ayrı bir reset effect'ine gerek kalmaz.
   useEffect(() => {
     if (rank == null) return;
     const prev = prevRank.current;
