@@ -11,6 +11,26 @@ and pool reset for the next week.
 
 ---
 
+## Live demo
+
+**▶ https://panteon-leaderboard.duckdns.org**
+
+The page loads the live leaderboard immediately. A ~30-second tour:
+
+1. **Play as random** (or pick a sample player: a podium one, a mid-table one, one
+   *outside* the Top 100, or an *unranked* one) → you receive a short-lived JWT.
+2. Press **Earn** a few times → your score and rank move **live** — the podium, the prize
+   pool counter, and your row update without a page refresh.
+3. If you're outside the Top 100, the right panel shows **your neighborhood** (the 3 players
+   above, you, and the 2 below). **"Geçen hafta"** opens last week's winners from the snapshot.
+4. To watch the **full weekly lifecycle** — start the traffic simulator so the board moves on
+   its own, then *end the week now* → automatic prize distribution → winners modal → reset —
+   open **Demo controls**. These are protected by an **admin key shared privately in the
+   submission email** (never committed to this repo).
+
+> Everything except the admin-gated demo controls is open to try. The site runs the exact
+> Docker Compose prod stack from this repo (nginx + Let's Encrypt TLS) on a single VPS.
+
 ## Highlights
 
 - **Instant leaderboard** — Top 100 served from a 3s-TTL cache; a player outside the Top 100
@@ -60,10 +80,10 @@ and pool reset for the next week.
 | Topic | Decision | Why |
 |---|---|---|
 | **Money** | Integer kuruş end-to-end; display `/100` | Float precision errors are unacceptable in a prize system |
-| **Week key** | `lb:{ISO-year}:{ISO-week}` | New earns flow to a new key automatically → distribute the old key safely, no freeze/lock needed |
+| **Week key** | `lb:{<ISO week>}` (e.g. `lb:{2026-W24}`; the `{…}` is a Redis hash-tag so a week's `lb`/`pool`/`cache` keys share one cluster slot) | New earns flow to a new key automatically → distribute the old key safely, no freeze/lock needed |
 | **Tie-break** | Equal score → smaller ULID (older account) wins, documented | Deterministic; ULIDs are time-ordered. (Float-with-embedded-timestamp rejected: 53-bit precision risk) |
 | **Distribution** | Snapshot-first + single transaction + `UNIQUE(week_id, player_id)` | Crash/retry safe — the heart of idempotency |
-| **Reward curve** | 1st 20%, 2nd 15%, 3rd 10%; ranks 4–100 share the remaining 55% with linear decay `w = 101 − rank` | Sum equals the pool exactly (kuruş remainder folded into rank 1) |
+| **Reward curve** | 1st 20%, 2nd 15%, 3rd 10%; ranks 4–N share the remaining 55% with linear decay `w = (N+1) − rank` (N=100 → `101 − rank`); all in `BigInt` | Sum equals the pool exactly (kuruş remainder folded into rank 1); dynamic N keeps shares correct with fewer than 100 ranked players |
 | **Realtime** | Redis pub/sub **domain channel** (`lb:events`), not `@socket.io/redis-adapter` | Update events originate **outside** socket handlers (HTTP earn + worker simulator share `earn()`); a channel every API instance subscribes to is the correct fan-out and needs no adapter |
 | **Polling** | React Query 5s polling kept as a **fallback** under the socket | "Working simple solution first, scalable realtime on top"; if the socket drops, polling resumes automatically |
 | **Auth** | Mock JWT "Play as…"; identity resolved **from the token**, never a URL id | Demonstrates stateless auth and closes the IDOR door |
@@ -152,12 +172,16 @@ already-inserted rows. **Fully idempotent.**
 
 ## Benchmarks
 
-See **[BENCHMARKS.md](BENCHMARKS.md)**. Local (100K, hybrid) summary:
+Full results in **[BENCHMARKS.md](BENCHMARKS.md)** — measured on the production VPS at **1M and
+2M players**:
 
-- `ZREVRANK` p99 ≈ 1.85ms, `ZREVRANGE` p99 ≈ 2.13ms
-- `/leaderboard/top` ≈ 1200 RPS @ p99 120ms · `/leaderboard/me` ≈ 1000 RPS @ p99 106ms · 0 errors
+- `ZREVRANK` p99 **3.71ms @ 1M → 1.75ms @ 2M** · `ZREVRANGE 0 99` p99 **4.34ms → 2.15ms** —
+  doubling the data did **not** raise tail latency (O(log N), as expected).
+- `/leaderboard/top` **930 → 1182 RPS**, `/leaderboard/me` **688 → 826 RPS**, **0 non-2xx**.
+- The whole 2M ZSET + pool fits in **~212 MB** of Redis.
 
-Parametric to 1M+ via `SEED_PLAYERS`; VPS 1M numbers are added in DEPLOY.md after deploy.
+Seed scale is parametric via `SEED_PLAYERS` (local dev defaults to 100K — see BENCHMARKS.md for
+those reference numbers too).
 
 ## Realtime
 
