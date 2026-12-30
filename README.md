@@ -11,11 +11,10 @@ and pool reset for the next week.
 
 ---
 
-## Live demo
+## Demo walkthrough
 
-**▶ https://panteon-leaderboard.duckdns.org**
-
-The page loads the live leaderboard immediately. A ~30-second tour:
+The hosted demo is no longer online. Run the stack locally (see
+[Getting started](#getting-started--hybrid-dev-recommended-on-windows)) and take a ~30-second tour:
 
 1. **Play as random** (or pick a sample player: a podium one, a mid-table one, one
    *outside* the Top 100, or an *unranked* one) → you receive a short-lived JWT.
@@ -25,11 +24,8 @@ The page loads the live leaderboard immediately. A ~30-second tour:
    above, you, and the 2 below). **"Geçen hafta"** opens last week's winners from the snapshot.
 4. To watch the **full weekly lifecycle** — start the traffic simulator so the board moves on
    its own, then *end the week now* → automatic prize distribution → winners modal → reset —
-   open **Demo controls**. These are protected by an **admin key shared privately in the
-   submission email** (never committed to this repo).
-
-> Everything except the admin-gated demo controls is open to try. The site runs the exact
-> Docker Compose prod stack from this repo (nginx + Let's Encrypt TLS) on a single VPS.
+   open **Demo controls**. These are protected by the **admin key** you set in your own
+   `.env` (never committed to this repo).
 
 ## Highlights
 
